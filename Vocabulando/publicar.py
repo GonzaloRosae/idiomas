@@ -11,9 +11,9 @@ ASSETS = [
 ]
 
 
-def git(*args, env=None, data=None):
+def git(*args, env=None):
     return subprocess.run(
-        ["git", *args], cwd=APP, env=env, input=data,
+        ["git", *args], cwd=APP.parent, env=env,
         stdout=subprocess.PIPE, check=True, text=True, encoding="utf-8",
     ).stdout.strip()
 
@@ -29,14 +29,14 @@ def publish():
     with tempfile.TemporaryDirectory() as work:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(work) / "index"))
         # El índice temporal empieza vacío. Solo acepta los archivos enumerados.
-        rows = []
         for asset in ASSETS:
             blob = git("rev-parse", f"{source}:Vocabulando/{asset}")
-            rows.append(f"100644 {blob}\t{asset}\n")
+            git("update-index", "--add", "--cacheinfo", f"100644,{blob},{asset}", env=env)
             if asset == "Vocabulando.html":
-                rows.append(f"100644 {blob}\tindex.html\n")
-        git("-C", "..", "update-index", "--index-info", env=env, data="".join(rows))
-        tree = git("-C", "..", "write-tree", env=env)
+                git("update-index", "--add", "--cacheinfo", f"100644,{blob},index.html", env=env)
+        tree = git("write-tree", env=env)
+    if set(git("ls-tree", "-r", "--name-only", tree).splitlines()) != set(ASSETS + ["index.html"]):
+        raise RuntimeError("El árbol de publicación no contiene los archivos previstos.")
     if previous and tree == git("rev-parse", f"{previous}^{{tree}}"):
         print("Vocabulando ya está publicado en esa versión.")
         return
