@@ -2,8 +2,8 @@
    Red primero (así las actualizaciones llegan en cuanto hay conexión) y, si no hay red, la última copia guardada.
    Solo toca archivos de esta misma web: las consultas a Wikcionario, Tatoeba o MyMemory y las fuentes de Google pasan sin tocar,
    y los archivos de datos (.json) no se guardan nunca aquí. */
-const VERSION = "vocabulando-v1";
-const CORE = ["./Vocabulando.html", "./manifest.webmanifest", "./logo/vocabulando.svg", "./logo/vocabulando-512.png"];
+const VERSION = "vocabulando-v2";
+const CORE = ["./Vocabulando.html", "./manifest.webmanifest", "./aweruk.js", "./logo/aweruk.png", "./logo/vocabulando.svg", "./logo/vocabulando-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -12,7 +12,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
-      .then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+      .then((ks) => Promise.all(ks.filter((k) => k.startsWith("vocabulando-v") && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

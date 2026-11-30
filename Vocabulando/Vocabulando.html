@@ -3316,6 +3316,15 @@
     }
   }
 </style>
+<style>
+    #awPanel { margin: 1rem auto; width: min(94%, 920px); }
+    .aw-controls { display: flex; gap: .7rem 1rem; align-items: center; flex-wrap: wrap; }
+    .aw-controls label { display: flex; align-items: center; gap: .5rem; }
+    .aw-controls .in { width: auto; max-width: 100%; }
+    #awConnect { margin-top: .75rem; }
+    #awPanel [hidden], #awPanel[hidden], .tab[hidden] { display: none; }
+    #awStatus, #awConnect span { font-size: .9rem; }
+  </style>
 </head>
 
 <body class="theme-dark on-picker">
@@ -3343,6 +3352,7 @@
       </g>
     </symbol>
     <symbol id="fl-de" viewBox="0 0 30 20"><rect width="30" height="6.667" fill="#000"/><rect y="6.667" width="30" height="6.667" fill="#DD0000"/><rect y="13.333" width="30" height="6.667" fill="#FFCE00"/></symbol>
+    <symbol id="fl-aw" viewBox="0 0 30 20"><image href="logo/aweruk.png" width="30" height="20"/></symbol>
     <symbol id="fl-el" viewBox="0 0 30 20"><rect width="30" height="20" fill="#0D5EAF"/><g fill="#fff"><rect y="2.222" width="30" height="2.222"/><rect y="6.667" width="30" height="2.222"/><rect y="11.111" width="30" height="2.222"/><rect y="15.556" width="30" height="2.222"/></g><rect width="11.111" height="11.111" fill="#0D5EAF"/><path d="M4.444 0h2.222v11.111H4.444zM0 4.444h11.111v2.222H0z" fill="#fff"/></symbol>
   </defs>
 </svg>
@@ -3405,6 +3415,19 @@
     </div>
   </header>
   <div class="data-slot"></div>
+  <section id="awPanel" class="panel" aria-label="Repaso de Aweruk" hidden>
+    <div class="aw-controls">
+      <label>Perfil de repaso <select id="awProfile" class="in"><option value="gonzalo">Gonzalo</option><option value="maria">María</option></select></label>
+      <span id="awStatus" role="status"></span>
+      <button type="button" class="btn btn-ghost btn-sm" id="awRefresh">Actualizar</button>
+      <button type="button" class="link-btn" id="awDisconnect">Desconectar</button>
+    </div>
+    <form id="awConnect" class="aw-controls">
+      <label>Clave de GitHub <input id="awToken" type="password" class="in" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
+      <button class="btn btn-primary btn-sm">Conectar diccionario</button>
+      <span>Usa una clave con permiso de lectura sobre el repositorio privado de Aweruk.</span>
+    </form>
+  </section>
   <main id="view"></main>
 </div>
 <div id="toast" class="toast"></div>
@@ -5504,6 +5527,7 @@
   }));
   //# sourceMappingURL=index.umd.js.map
 </script>
+<script src="aweruk.js"></script>
 <script>(function () {
     "use strict";
 
@@ -5523,6 +5547,9 @@
       { code: "de", file: "aleman", name: "Alemán", native: "Deutsch", gender: MFN },
       { code: "el", file: "griego", name: "Griego", native: "Ελληνικά", gender: MFN }
     ];
+    LANGS.push({ code: "aw", file: "aweruk", name: "Aweruk", native: "Diccionario compartido", gender: [] });
+    var AW = window.AwerukStudy, awProfile = AW.profile();
+    function storageCode(c) { return c === "aw" ? "aw-" + awProfile : c; }
     var LANG_BY = {}; LANGS.forEach(function (l) { LANG_BY[l.code] = l; });
 
     // artículos que delatan el género (m masculino, f femenino, n neutro)
@@ -5691,7 +5718,7 @@
     function repsOf(review) { var n = 0; Object.keys(review).forEach(function (k) { n += (review[k] && review[k].reps) || 0; }); return n; }
     function trimLog(b) { if (b.log.length > LOG_MAX) b.log.splice(0, b.log.length - LOG_MAX); }
     function prune(b) { var ids = {}; b.deck.forEach(function (e) { ids[e.id] = 1; }); Object.keys(b.review).forEach(function (k) { if (!ids[k.split(":")[0]]) delete b.review[k]; }); }
-    function fileName(code) { return LANG_BY[code].file + ".json"; }
+    function fileName(code) { return LANG_BY[code].file + (code === "aw" ? "-" + awProfile : "") + ".json"; }
     // Sin sangrado (ocupa ~20 % menos y se escribe antes), pero con una entrada del mazo y un repaso por línea: el archivo sigue siendo
     // legible, editable a mano y comparable en git. Sigue siendo JSON normal: el formato (version 2) no cambia.
     function stringifyLang(code) {
@@ -5712,8 +5739,8 @@
       if (d.lang && d.lang !== code) return null;
       return normBucket(d);
     }
-    function readCache(code) { var t = lsGet(K_DATA + code); return t ? parseLang(t, code) : null; }
-    function isDirty(code) { return lsGet(K_DIRTY + code) === "1"; } // hay cambios que aún no están en el archivo
+    function readCache(code) { var t = lsGet(K_DATA + storageCode(code)); return t ? parseLang(t, code) : null; }
+    function isDirty(code) { return lsGet(K_DIRTY + storageCode(code)) === "1"; } // hay cambios que aún no están en el archivo
 
     // fusión sin pérdidas (al conectar la carpeta y al recuperar cambios hechos sin ella)
     function cardTime(c) { return c && c.last_review ? new Date(c.last_review).getTime() : 0; }
@@ -5747,7 +5774,7 @@
       var d = safeParse(old, null);
       if (d && d.languages && typeof d.languages === "object") {
         Object.keys(d.languages).forEach(function (c) {
-          if (!LANG_BY[c] || lsGet(K_DATA + c)) return;
+          if (!LANG_BY[c] || c === "aw" || lsGet(K_DATA + c)) return;
           var b = normBucket(d.languages[c]);
           lsSet(K_DATA + c, JSON.stringify({ app: "vocabulando", version: 2, lang: c, deck: b.deck, review: b.review, stats: b.stats }));
           lsSet(K_DIRTY + c, "1");
@@ -5850,24 +5877,25 @@
           else if (r.status === "ok") {
             var dirty = isDirty(code);
             DATA.languages[code] = dirty ? mergeBucket(r.bucket, local) : r.bucket;
-            if (dirty || r.empty) await persistLang(code); else lsSet(K_DATA + code, stringifyLang(code));
+            if (dirty || r.empty) await persistLang(code); else lsSet(K_DATA + storageCode(code), stringifyLang(code));
           } else { await persistLang(code); } // aún no existe: se crea con lo que haya
         } catch (e) { F.state = "error"; }
       }
+      if (code === "aw") AW.apply(DATA.languages.aw);
       loaded[code] = true;
     }
 
     // guarda un idioma: copia espejo + su archivo. "dirty" marca cambios que aún no están en el archivo.
     async function persistLang(code) {
-      var text = stringifyLang(code), cached = lsSet(K_DATA + code, text), wrote = false;
+      var text = stringifyLang(code), cached = lsSet(K_DATA + storageCode(code), text), wrote = false;
       if (F.state === "connected" && F.err[code] !== "invalid") {
         try {
           var h = await F.dir.getFileHandle(fileName(code), { create: true });
           F.files[code] = { handle: h, lastModified: await writeTo(h, text) };
-          wrote = true; lsSet(K_DIRTY + code, "0");
+          wrote = true; lsSet(K_DIRTY + storageCode(code), "0");
         } catch (e) { F.state = "error"; renderBanners(); }
       }
-      if (!wrote) lsSet(K_DIRTY + code, "1");
+      if (!wrote) lsSet(K_DIRTY + storageCode(code), "1");
       return wrote || cached || !LS; // sin ningún almacenamiento solo queda la memoria (ya se avisa al arrancar)
     }
 
@@ -5884,7 +5912,8 @@
         var wasBad = !!F.err[code], dirty = isDirty(code);
         F.err[code] = null;
         DATA.languages[code] = dirty ? mergeBucket(b, bucket(code)) : b;
-        if (dirty) await persistLang(code); else lsSet(K_DATA + code, stringifyLang(code));
+        if (code === "aw") AW.apply(DATA.languages.aw);
+        if (dirty) await persistLang(code); else lsSet(K_DATA + storageCode(code), stringifyLang(code));
         if (wasBad) renderBanners();
         return true;
       } catch (e) {
@@ -6091,7 +6120,7 @@
     var K_BACKUP = "vocabulando:lastBackup";
     function exportAll() {
       var langs = {}, n = 0;
-      LANGS.forEach(function (l) { var b = peekBucket(l.code); if (b && b.deck.length) { langs[l.code] = b; n++; } });
+      LANGS.forEach(function (l) { if (l.code === "aw") return; var b = peekBucket(l.code); if (b && b.deck.length) { langs[l.code] = b; n++; } });
       if (!n) { toast("Aún no hay palabras que guardar."); return; }
       var ok = download("vocabulando-todo-" + stamp() + ".json", JSON.stringify({ app: "vocabulando", version: 2, savedAt: new Date().toISOString(), languages: langs }), "application/json");
       if (ok) lsSet(K_BACKUP, String(Date.now()));
@@ -6133,7 +6162,7 @@
             var c0 = data && LANG_BY[data.lang] ? data.lang : (langOfFile(f.name) || S.lang);
             if (incoming && c0) got.push([c0, { deck: incoming, review: data && data.review, stats: data && data.stats, log: data && data.log }]);
           }
-          got.forEach(function (g) { (plan[g[0]] = plan[g[0]] || []).push(g[1]); });
+          got.forEach(function (g) { if (g[0] === "aw") return; (plan[g[0]] = plan[g[0]] || []).push(g[1]); });
         }
         var codes = Object.keys(plan);
         if (!codes.length) { toast(files.length > 1 ? "No hay ningún mazo válido en lo que has elegido." : "El archivo no tiene un mazo válido.", true); return; }
@@ -6259,6 +6288,7 @@
 
     // fetch con tiempo máximo: si un servicio externo no responde, la acción falla con aviso en lugar de quedarse "buscando" para siempre
     function fetchT(url, ms) {
+      if (S.lang === "aw") return Promise.reject(new Error("Consulta externa desactivada para Aweruk."));
       var c = new AbortController(), t = setTimeout(function () { c.abort(); }, ms || 15000);
       return fetch(url, { signal: c.signal }).finally(function () { clearTimeout(t); });
     }
@@ -6423,7 +6453,7 @@
     // modos de tarjeta: Palabras y Frases siempre; Inversa, Hueco y Dictado se activan en Actividad
     var MODES = ["word", "sentence", "rev", "cloze", "dict"];
     var MODE_LABEL = { word: "Palabras", sentence: "Frases", rev: "Inversa", cloze: "Hueco", dict: "Dictado" };
-    function modeEnabled(m, code) { return m === "word" || m === "sentence" || (m === "rev" && S.revOn) || (m === "cloze" && S.clozeOn) || (m === "dict" && S.dictOn && !!ttsVoice(code || S.lang)); }
+    function modeEnabled(m, code) { return m === "word" || m === "sentence" || (m === "rev" && ((code || S.lang) === "aw" || S.revOn)) || (m === "cloze" && S.clozeOn) || (m === "dict" && S.dictOn && !!ttsVoice(code || S.lang)); }
     function usable(e, mode, code) {
       if (e.paused) return false;
       if (mode === "sentence" || mode === "dict") return !!(e.esSent && e.deSent);
@@ -6647,6 +6677,7 @@
         if (S.restore) { var rs = S.restore; S.restore = null; if (rs.lang === lang) impRestore(rs); }
         if (lang && initDone) { if (loaded[lang]) syncFromFile(); else openLang(lang); }
       }
+      if (lang === "aw" && initDone) refreshAw();
       updateTtsClass();
       renderBanners();
       closeLangMenu();
@@ -6664,7 +6695,8 @@
 
     function render() {
       if (!S.lang) return;
-      document.querySelectorAll(".tab").forEach(function (b) { b.classList.toggle("is-active", b.dataset.tab === S.tab); });
+      if (S.lang === "aw" && S.tab === "crear") S.tab = "estudiar";
+      document.querySelectorAll(".tab").forEach(function (b) { b.hidden = S.lang === "aw" && b.dataset.tab === "crear"; b.classList.toggle("is-active", b.dataset.tab === S.tab); });
       if (!initDone || !loaded[S.lang]) { tabDueFill(true); view.innerHTML = '<div class="empty">Cargando el mazo…</div>'; return; }
       tabDueFill();
       var content = S.tab === "crear" ? renderCrear() : S.tab === "estudiar" ? renderEstudiar() : S.tab === "mazo" ? renderMazo() : renderActividad();
@@ -6718,8 +6750,58 @@
       }
       return '<div class="databar"><div class="databar-txt">' + txt + '</div><div class="databar-act">' + acts + "</div></div>";
     }
+    function renderAwPanel() {
+      document.getElementById("awPanel").hidden = S.lang !== "aw";
+      if (S.lang !== "aw") return;
+      var linked = AW.connected(), busy = AW.busy();
+      document.getElementById("awStatus").textContent = AW.status();
+      document.getElementById("awProfile").value = awProfile;
+      document.getElementById("awConnect").hidden = linked;
+      document.getElementById("awConnect").querySelector("button").disabled = busy;
+      ["awRefresh", "awDisconnect"].forEach(function (id) {
+        var b = document.getElementById(id); b.hidden = !linked; b.disabled = busy;
+      });
+    }
+    document.getElementById("awConnect").addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var input = document.getElementById("awToken"), key = input.value.trim();
+      input.value = "";
+      if (key) AW.refresh(key, true);
+    });
+    document.getElementById("awRefresh").onclick = function () { AW.refresh(null, true); };
+    document.getElementById("awDisconnect").onclick = AW.disconnect;
+    document.getElementById("awProfile").onchange = function () {
+      var next = this.value;
+      // Termina el guardado del repaso anterior antes de cambiar sus claves y su archivo.
+      this.disabled = true;
+      chain = chain.then(async function () {
+        awProfile = next; AW.remember(next);
+        delete DATA.languages.aw; delete loaded.aw; delete F.files.aw; delete F.err.aw;
+        S.undo = []; S.current = null; S.typed = null; S.flipped = false; S.studyAhead = false; S.mode = "word";
+        Object.keys(S.newExtra).filter(function (k) { return k.indexOf("aw|") === 0; }).forEach(function (k) { delete S.newExtra[k]; });
+        await doLoad("aw"); bindLang(); render(); renderBanners();
+      }).catch(function () { toast("No se pudo abrir el perfil.", true); }).finally(function () {
+        document.getElementById("awProfile").disabled = false;
+      });
+    };
+    window.addEventListener("vocabulando:aw", function (ev) {
+      renderAwPanel();
+      if (!ev.detail.changed) return;
+      chain = chain.then(async function () {
+        if (loaded.aw) {
+          await refreshIfChanged("aw");
+          AW.apply(bucket("aw"));
+          if (!(await persistLang("aw"))) toast("No se ha podido guardar la copia del mazo.", true);
+        }
+        if (S.lang === "aw") {
+          bindLang(); S.current = null; S.flipped = false; S.typed = null; render();
+        } else if (!S.lang) buildPicker();
+        else if (S.tab === "actividad") render();
+      }).catch(function () { toast("No se pudo actualizar el mazo de Aweruk.", true); });
+    });
     function renderBanners() {
-      var html = dataBanner();
+      renderAwPanel();
+      var html = S.lang === "aw" ? "" : dataBanner();
       document.querySelectorAll(".data-slot").forEach(function (el) { el.innerHTML = html; });
       var pill = document.getElementById("pickPill");
       if (pill) pill.innerHTML = F.state === "connected" ? "<i></i>Datos en la carpeta «" + esc(F.name) + "»" : "";
@@ -7535,10 +7617,10 @@
         (hasS ? '<button class="chip-btn' + (open ? " on" : "") + '" data-frase="' + esc(e.id) + '">frase</button>' : "") +
         (canImp ? '<button class="imp" data-imp="' + esc(e.id) + '" aria-haspopup="menu" aria-expanded="false" aria-label="Añadir a otro idioma" title="Añadir esta entrada a otro idioma">' + ICON_IMP + "</button>" : "") +
         '<button class="say" data-say="' + esc(e.id) + '" aria-label="Escuchar" title="Escuchar">' + ICON_SPEAK + "</button>" +
-        '<button class="ipa' + (S.ipaOpen[e.id] ? " on" : "") + '" data-ipa="' + esc(e.id) + '" aria-expanded="' + (S.ipaOpen[e.id] ? "true" : "false") + '" aria-label="Transcripción fonética" title="Transcripción fonética (Wiktionary)">IPA</button>' +
+        (S.lang === "aw" ? "" : '<button class="ipa' + (S.ipaOpen[e.id] ? " on" : "") + '" data-ipa="' + esc(e.id) + '" aria-expanded="' + (S.ipaOpen[e.id] ? "true" : "false") + '" aria-label="Transcripción fonética" title="Transcripción fonética (Wiktionary)">IPA</button>') +
         '<button class="pause" data-pause="' + esc(e.id) + '" aria-label="' + (e.paused ? "Reanudar" : "Pausar") + '" title="' + (e.paused ? "Reanudar: vuelve a salir al estudiar" : "Pausar: no saldrá al estudiar hasta que la reanudes") + '">' + (e.paused ? ICON_PLAY : ICON_PAUSE) + "</button>" +
-        '<button class="edit" data-edit="' + esc(e.id) + '" aria-label="Editar">✎</button>' +
-        '<button class="del" data-del="' + esc(e.id) + '" aria-label="Eliminar">×</button></div></div>' +
+        (S.lang === "aw" ? "" : '<button class="edit" data-edit="' + esc(e.id) + '" aria-label="Editar">✎</button>' +
+        '<button class="del" data-del="' + esc(e.id) + '" aria-label="Eliminar">×</button>') + '</div></div>' +
         frase + (xs.length && xo ? '<div class="row-xl">' + xlItems(xs) + "</div>" : "") + ipaPanel(e) + "</li>";
     }
     function rowsHtml(from, to) { // filas from..to-1 de la lista que se muestra (curList)
@@ -7653,6 +7735,7 @@
       return filtersActive() ? curList.length + " de " + n + " palabras" : n + " palabra" + (n === 1 ? "" : "s");
     }
     function deckBodyHtml() {
+      if (!S.deck.length && S.lang === "aw") return '<div class="empty">Aún no hay palabras aprobadas en este mazo.</div>';
       if (!S.deck.length) return '<div class="empty">Todavía no hay palabras. Añádelas en la pestaña Crear.</div>';
       if (!curList.length) return '<div class="empty">Ninguna entrada coincide con lo que buscas.<br><button class="link-btn js-freset">Quitar filtros</button></div>';
       return '<ul class="deck-list">' + rowsHtml(0, shownCount()) + "</ul>" + deckMoreHtml();
@@ -7717,9 +7800,10 @@
     var mirrors = {};   // código → { raw, b, at }: copia local ya analizada, para no repetirlo mientras no cambie
     function peekBucket(code, fast) { // los datos de un idioma, esté abierto o no (los que no, de la copia local del navegador)
       if (loaded[code] && DATA.languages[code]) return DATA.languages[code];
+      if (code === "aw") return AW.apply(readCache(code) || emptyBucket());
       var m = mirrors[code];
       if (fast && m && Date.now() - m.at < 60000) return m.b;
-      var raw = lsGet(K_DATA + code);
+      var raw = lsGet(K_DATA + storageCode(code));
       if (!raw) return DATA.languages[code] || null;
       if (!m || m.raw !== raw) m = mirrors[code] = { raw: raw, b: parseLang(raw, code), at: 0 };
       m.at = Date.now();
@@ -7729,6 +7813,7 @@
     function dayTotals(fast) { // repasos de cada día de estudio, sumando todos los idiomas
       var tot = {};
       LANGS.forEach(function (l) {
+        if (S.lang === "aw" && awProfile === "maria" && l.code !== "aw") return;
         var b = peekBucket(l.code, fast), by = b && b.stats && b.stats.byDay;
         if (by) Object.keys(by).forEach(function (d) { tot[d] = (tot[d] || 0) + (by[d] || 0); });
       });
@@ -8005,14 +8090,16 @@
       if (xl.map && xl.lang === S.lang && Date.now() - xl.at < 20000) return xl.map;
       var map = Object.create(null);
       LANGS.forEach(function (l) {
-        if (l.code === S.lang) return;
+        if (l.code === S.lang || l.code === "aw") return;
         var b = peekBucket(l.code, true); if (!b) return;
         b.deck.forEach(function (e) { xlKeys(e.esWord).forEach(function (k) { (map[k] || (map[k] = [])).push({ code: l.code, e: e }); }); });
       });
       xl = { at: Date.now(), lang: S.lang, map: map };
       return map;
     }
-    function xlMatches(e) { // las entradas de los otros idiomas que comparten alguna alternativa de la palabra española
+    function xlMatches(e) {
+      if (S.lang === "aw") return [];
+      // las entradas de los otros idiomas que comparten alguna alternativa de la palabra española
       var idx = xlIndex(), seen = {}, out = [];
       xlKeys(e.esWord).forEach(function (k) { (idx[k] || []).forEach(function (x) { var id = x.code + ":" + x.e.id; if (!seen[id]) { seen[id] = 1; out.push(x); } }); });
       return out;
@@ -9010,9 +9097,10 @@
     // cancelar, se vuelve al idioma, la pestaña y el punto de partida (la lista de Mazo con sus filtros y su posición, o Estudiar con el mismo modo).
     var impBtn = null, impAt = 0;
     function impTargets(e) { // idiomas (menos el actual) en los que la palabra española de la entrada todavía no está
+      if (S.lang === "aw") return [];
       var have = {};
       xlMatches(e).forEach(function (x) { have[x.code] = 1; });
-      return LANGS.filter(function (l) { return l.code !== S.lang && !have[l.code]; });
+      return LANGS.filter(function (l) { return l.code !== "aw" && l.code !== S.lang && !have[l.code]; });
     }
     function impEntry(id) { return id === "card" ? (S.current && (findEntry(S.current.entry.id) || S.current.entry)) : findEntry(id); }
     function impActive() { return S.imp && S.imp.to === S.lang && !S.editing ? S.imp : null; }
@@ -9167,6 +9255,7 @@
       return null;
     }
     function voiceInfo(code) { // { v: la voz (o null), eu: ¿es europea? }
+      if (code === "aw") return { v: null, eu: false };
       var eu = voicesFor(VOICE_EU[code] || [code], false);
       if (eu) return { v: eu, eu: true };
       var any = S.anyVoice ? voicesFor(TTS_TAGS[code] || [code], true) : null;
@@ -9205,13 +9294,13 @@
         '<div class="ss-row"><label class="ss-t" for="goalSel">Meta diaria</label><div class="ss-fields">' + goalSelect() + '<span class="ss-u">repasos, sumando todos los idiomas</span></div></div>' +
         '<p class="ss-note">Las palabras y las frases nuevas se introducen poco a poco (el día empieza a las 4:00); los repasos que toquen salen siempre.</p>' +
         '<div class="ss-sw">' +
-        switchBtn("revSw", S.revOn, "Practicar también del idioma al español (tarjeta inversa)") +
+        (S.lang === "aw" ? "" : switchBtn("revSw", S.revOn, "Practicar también del idioma al español (tarjeta inversa)")) +
         switchBtn("typeSw", S.typeOn, "Escribir la respuesta en Palabras, en vez de mostrarla") +
         switchBtn("autoRateSw", S.autoRate, "Valorar sola la respuesta escrita (según acierto, acentos y tiempo)") +
         switchBtn("clozeSw", S.clozeOn, "Practicar también frases con hueco (escribir la palabra que falta)") +
         (hasVoice ? switchBtn("dictSw", S.dictOn, "Practicar también dictado de frases (escuchar y escribir)") + switchBtn("autoSpeakSw", S.autoSpeak, "Pronunciar al mostrar la respuesta") : "") +
         "</div>" +
-        (hasVoice ? "" : '<p class="ss-note">Este navegador no tiene una voz con acento europeo para ' + langName() + ', así que no hay botones de pronunciación ni dictado (ver «Voces» en Actividad).</p>') +
+        (hasVoice || S.lang === "aw" ? "" : '<p class="ss-note">Este navegador no tiene una voz con acento europeo para ' + langName() + ', así que no hay botones de pronunciación ni dictado (ver «Voces» en Actividad).</p>') +
         "</div>";
     }
     function renderEstudiar() {
@@ -9233,7 +9322,7 @@
         body = '<div class="empty">' + (mode === "sentence" || mode === "dict"
           ? "No hay frases guardadas. Añade una oración de ejemplo al crear una palabra."
           : mode === "cloze" ? "Ninguna frase sirve para un hueco: hace falta una frase con su traducción en la que aparezca la palabra de la ficha."
-          : 'El mazo está vacío.<br><button class="link-btn" id="goCrear">Añadir palabras en Crear →</button>') + "</div>";
+          : S.lang === "aw" ? "Las palabras con raíz aprobada aparecerán aquí al conectar el diccionario." : 'El mazo está vacío.<br><button class="link-btn" id="goCrear">Añadir palabras en Crear →</button>') + "</div>";
       } else {
         if (!S.current) pickNext();
         if (!S.current) {
@@ -9256,10 +9345,10 @@
       var front = isSent ? e.esSent : isRev ? e.deWord : e.esWord;
       var back = isSent ? e.deSent : isRev ? e.esWord : e.deWord;
       var say = (isRev || isDict || S.flipped) ? '<button class="say k-say" data-say="card" aria-label="Escuchar" title="Escuchar (P)">' + ICON_SPEAK + "</button>" : "";
-      var ipaB = (isRev || S.flipped) ? '<button class="k-ipa' + (S.ipaOpen[e.id] ? " on" : "") + '" data-ipa="card" aria-expanded="' + (S.ipaOpen[e.id] ? "true" : "false") + '" aria-label="Transcripción fonética" title="Transcripción fonética (Wiktionary)">IPA</button>' : "";
+      var ipaB = S.lang !== "aw" && (isRev || S.flipped) ? '<button class="k-ipa' + (S.ipaOpen[e.id] ? " on" : "") + '" data-ipa="card" aria-expanded="' + (S.ipaOpen[e.id] ? "true" : "false") + '" aria-label="Transcripción fonética" title="Transcripción fonética (Wiktionary)">IPA</button>' : "";
       var imp = impTargets(e).length ? '<button class="k-imp" data-imp="card" aria-haspopup="menu" aria-expanded="false" aria-label="Añadir a otro idioma" title="Añadir esta entrada a otro idioma">' + ICON_IMP + "</button>" : "";
       var pause = '<button class="k-pause" data-pause="card" aria-label="Pausar esta entrada" title="Pausar: no volverá a salir hasta que la reanudes en Mazo">' + ICON_PAUSE + "</button>";
-      var delB = '<button class="k-del" data-del="card" aria-label="Eliminar esta entrada" title="Eliminar esta entrada del mazo">' + ICON_DEL + "</button>";
+      var delB = S.lang === "aw" ? "" : '<button class="k-del" data-del="card" aria-label="Eliminar esta entrada" title="Eliminar esta entrada del mazo">' + ICON_DEL + "</button>";
       var sw = !sentLike
         ? '<button class="switch' + (S.autoSentence ? " on" : "") + '" id="autoSent" role="switch" aria-checked="' + (S.autoSentence ? "true" : "false") + '"><span class="switch-label">Frase</span><span class="switch-track"><span class="switch-thumb"></span></span></button>'
         : "";
@@ -9300,7 +9389,7 @@
         var lap = entryState(e, Date.now()).lapses;
         if (lap >= LEECH) {
           inner += '<div class="leech-note">Esta entrada te ha fallado <b>' + lap + '</b> veces. Quizá ayude cambiarla (otra traducción o una frase de ejemplo) o pausarla un tiempo. ' +
-            '<button class="link-btn" data-pause="card">Pausarla</button> · <button class="link-btn" data-edit="' + esc(e.id) + '">Editarla</button></div>';
+            '<button class="link-btn" data-pause="card">Pausarla</button>' + (S.lang === "aw" ? "" : ' · <button class="link-btn" data-edit="' + esc(e.id) + '">Editarla</button>') + '</div>';
         }
         var auto = !!(typing && S.typed && (S.typed.auto === "wait" || S.typed.auto === "done"));
         var preview = auto && S.typed.preview ? S.typed.preview : schedPreview(getCard(S.current.key));
@@ -9358,7 +9447,7 @@
     // qué voz se usa en cada idioma: solo con acento europeo (francés de Francia, portugués de Portugal, inglés británico…)
     function voicesHtml() {
       var missing = false;
-      var rows = LANGS.map(function (l) {
+      var rows = LANGS.filter(function (l) { return l.code !== "aw"; }).map(function (l) {
         var inf = voiceInfo(l.code), cls = inf.v ? (inf.eu ? "ok" : "warn") : "no", txt;
         if (inf.v && inf.eu) txt = '<span class="vn">' + esc(inf.v.name) + "</span> <span class=\"vl\">" + esc(inf.v.lang) + "</span>";
         else if (inf.v) txt = '<span class="vn">' + esc(inf.v.name) + '</span> <span class="vl">' + esc(inf.v.lang) + " · no es europea</span>";
@@ -9396,6 +9485,7 @@
     function hoyPanel() {
       var rows = [], sInfo = streakInfo();
       LANGS.forEach(function (l) {
+        if (S.lang === "aw" && awProfile === "maria" && l.code !== "aw") return;
         var b = peekBucket(l.code, true); if (!b || !b.deck.length) return;
         rows.push({ l: l, p: bucketPlan(b, l.code) });
       });
@@ -9441,7 +9531,7 @@
         '<div class="act-grid">' +
         card("Palabras añadidas", addedToday, addedTotal) +
         card("Palabras repasadas", revToday, revTotal) +
-        "</div></section>" + streakPanel() + statsPanel() + studyPanel() + suggPanel() + genderPanel() + filePanel() + backupPanel();
+        "</div></section>" + streakPanel() + statsPanel() + (S.lang === "aw" ? filePanel() : studyPanel() + suggPanel() + genderPanel() + filePanel() + backupPanel());
     }
     function suggPanel() {
       return '<section class="panel">' +
@@ -9462,6 +9552,9 @@
     }
     function filePanel() {
       var st = F.state, ok = st === "connected", nm = "<b>«" + esc(F.name) + "»</b>";
+      if (S.lang === "aw") return '<section class="panel"><h2 class="panel-title">Progreso personal</h2><p class="act-sub">' +
+        (ok && !F.err.aw ? 'Los repasos se guardan en «' + esc(fileName("aw")) + '».' : 'Los repasos se guardan en este navegador.') +
+        '</p></section>';
       var label = ok ? "Guardando en la carpeta " + nm + " · este idioma: <b>" + esc(fileName(S.lang)) + "</b>"
         : st === "needs-permission" ? "Carpeta " + nm + " desconectada"
         : st === "error" ? "Error al escribir en la carpeta " + nm
@@ -9754,6 +9847,10 @@
     window.addEventListener("hashchange", function () { route(); if (S.lang && loaded[S.lang]) focusFirst(); });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) syncFromFile(); });
     window.addEventListener("focus", syncFromFile);
+    function refreshAw() { if (!document.hidden) AW.refresh(); }
+    window.addEventListener("focus", refreshAw);
+    document.addEventListener("visibilitychange", refreshAw);
+    window.addEventListener("online", function () { AW.refresh(null, true); });
 
     (async function () {
       buildPicker();
@@ -9780,6 +9877,7 @@
       route();
       try { await initFile(); } catch (e) { F.state = F.supported ? "error" : "unsupported"; }
       initDone = true;
+      refreshAw();
       if (S.lang) await loadLang(S.lang);
       if (F.state === "connected") await flushPending();
       bindLang(); renderBanners(); render();

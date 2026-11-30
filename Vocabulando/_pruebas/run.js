@@ -65,7 +65,13 @@ async function open(o = {}) {
       for (const k in prefs) localStorage.setItem(k, prefs[k]);
     } catch (e) { }
   }, [o.seed || {}, o.prefs || {}]);
-  if (o.url !== false) { await page.goto(BASE + (o.html || "Vocabulando.html") + "#" + (o.lang || "de")); await page.waitForSelector("#view"); await page.waitForFunction(() => !document.querySelector("#view .empty") || !/Cargando/.test(document.querySelector("#view").innerText)); }
+  if (o.url !== false) {
+    await page.goto(BASE + (o.html || "Vocabulando.html") + "#" + (o.lang || "de"));
+    await page.waitForSelector("#view");
+    await page.waitForFunction(() => !document.querySelector("#view .empty") || !/Cargando/.test(document.querySelector("#view").innerText));
+    // Las pruebas de edición empiezan en Crear. La aplicación abre Estudiar desde el selector.
+    if (o.lang !== "aw") await page.click('.tab[data-tab="crear"]');
+  }
   return page;
 }
 // Abrir una de las tres webs directamente desde el disco (file://): así aparece el desplegable de webs, que por http se oculta
@@ -1186,13 +1192,13 @@ test("Ayuda · explica las novedades y el aviso de iPad", async () => {
 // =====================================================================================================================
 // CAMBIAR DE IDIOMA: desplegable sobre el propio botón
 // =====================================================================================================================
-test("Idioma · el botón despliega los 8 idiomas y se elige ahí mismo, sin pasar por la pantalla inicial", async () => {
+test("Idioma · el botón despliega los 9 idiomas y se elige ahí mismo, sin pasar por la pantalla inicial", async () => {
   const p = await open({ lang: "pl", seed: { ...newDeck("pl", 30, false), ...newDeck("de", 12, false) } });
   await p.waitForSelector(".deck-list");
   eq(await p.locator("#langMenu").isHidden(), true, "cerrado al principio");
   await p.click("#langBtn");
   ok(await p.locator("#langMenu").isVisible() && (await p.locator("#langBtn").getAttribute("aria-expanded")) === "true", "al pulsar el botón se despliega el menú");
-  eq(await p.locator(".lang-opt").count(), 8, "con los 8 idiomas");
+  eq(await p.locator(".lang-opt").count(), 9, "con los 9 idiomas");
   eq(await p.locator('.lang-opt[aria-selected="true"]').getAttribute("data-lang"), "pl", "el actual va marcado");
   ok(await p.evaluate(() => { const r = document.getElementById("langMenu").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), "el menú cabe en la pantalla");
   await p.click('.lang-opt[data-lang="de"]'); await countIs(p, 12);
@@ -1551,6 +1557,43 @@ test("IPA · en Estudiar el botón aparece cuando ya ves la palabra del idioma (
   noErrors(p);
 });
 
+
+test("Aweruk · aprobaciones, correcciones y perfiles sin conexión", async () => {
+  const p = await open({ lang: "aw" });
+  const project = {
+    lex: [{id:"w1", form:"root", mean:"ejemplo", ex:"test sentence", exTr:"frase de prueba"},
+      {id:"w2", form:"pending", mean:"pendiente"}],
+    collab: {events:[{type:"propose", id:"p", entry:"w1", form:"root"},
+      {type:"propose", id:"x", entry:"w2", form:"pending"}]},
+    studyLemmas: {p:"lemma"}
+  };
+  let offline = false;
+  const privateCalls = [];
+  p.on("request", req => { if (/wiktionary|tatoeba|mymemory/i.test(req.url())) privateCalls.push(req.url()); });
+  await p.route("https://api.github.com/**", r => offline ? r.abort() : r.fulfill({json:project}));
+  await p.fill("#awToken", "test-key"); await p.click("#awConnect button");
+  await p.waitForSelector("#show"); await mazo(p);
+  eq(await p.locator("li.row").count(), 1, "solo entra la raíz aprobada");
+  eq(await txt(p.locator(".row-de")), "lemma", "se estudia el lema del diccionario");
+  eq(await p.locator("[data-ipa], [data-edit], [data-del], [data-imp]").count(), 0, "mazo de solo lectura sin servicios externos");
+  await study(p); await p.click('[data-mode="sentence"]'); await p.waitForSelector("#show");
+  await p.click('[data-mode="rev"]'); await rateOnce(p, "Good");
+  const before = await stored(p, "aw-gonzalo");
+  eq(before.stats.reviewsTotal, 1, "Gonzalo tiene un repaso");
+  await p.selectOption("#awProfile","maria"); await p.waitForFunction(() => !document.getElementById("awProfile").disabled);
+  await study(p); await rateOnce(p,"Good");
+  const maria = await stored(p,"aw-maria");
+  eq(Object.keys(maria.review), ["w1:word"], "la tarjeta inversa de Gonzalo no pasa a María");
+  await p.selectOption("#awProfile","gonzalo"); await p.waitForFunction(() => !document.getElementById("awProfile").disabled);
+  project.studyLemmas.p = "corrected";
+  await p.click("#awRefresh"); await mazo(p); await p.waitForFunction(() => document.querySelector(".row-de")?.textContent === "corrected");
+  eq((await stored(p,"aw-gonzalo")).review,before.review,"la corrección conserva el historial FSRS");
+  offline = true;
+  await p.reload(); await p.waitForFunction(() => document.getElementById("awStatus").textContent.includes("última copia"));
+  await mazo(p); eq(await txt(p.locator(".row-de")), "corrected", "la última versión se puede repasar sin red");
+  eq(privateCalls, [], "ninguna consulta a servicios de vocabulario");
+  noErrors(p);
+});
 
 (async () => {
   const filter = process.argv[2];
