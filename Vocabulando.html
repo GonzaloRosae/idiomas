@@ -1851,10 +1851,60 @@
   }
 
   .pick-grid {
+    --pick-gap: calc(24 * var(--u));
+    position: relative;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: calc(24 * var(--u));
+    gap: var(--pick-gap);
     margin-top: calc(38 * var(--u));
+  }
+
+  /* El enlace se ancla al final de la celda superior izquierda del cruce. */
+  .aw-junction {
+    position: absolute;
+    grid-area: 1 / 2 / 2 / 3;
+    left: calc(100% + var(--pick-gap) / 2);
+    top: calc(100% + var(--pick-gap) / 2);
+    transform: translate(-50%, -50%);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    color: var(--p-ink);
+    text-decoration: none;
+    pointer-events: none;
+  }
+
+  .aw-junction svg {
+    display: block;
+    width: calc(88 * var(--u));
+    height: calc(88 * var(--u));
+    overflow: visible;
+    filter: drop-shadow(0 2px 0 var(--p-shadow));
+  }
+
+  .aw-junction path { stroke: var(--p-line); stroke-width: 2.5; pointer-events: visiblePainted; }
+  .aw-junction:hover path, .aw-junction:focus-visible path { stroke: var(--p-accent); stroke-width: 4; }
+
+  .aw-junction-info {
+    display: none;
+    align-items: center;
+    gap: .45em;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+
+  .aw-junction-info strong { font-family: "Fredoka", sans-serif; font-size: 1.15em; }
+
+  .aw-junction:hover .aw-junction-info, .aw-junction:focus-visible .aw-junction-info {
+    display: flex;
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    transform: translateX(-50%);
+    padding: 5px 10px;
+    border: 2px solid var(--p-line);
+    border-radius: 12px;
+    background: var(--p-card);
   }
 
   .lang-card {
@@ -2914,6 +2964,8 @@
       grid-template-columns: repeat(2, 1fr);
     }
 
+    .aw-junction { grid-area: 2 / 1 / 3 / 2; }
+
     .pick-head {
       grid-template-columns: auto auto;
       justify-content: space-between;
@@ -3009,6 +3061,32 @@
       grid-template-columns: 1fr;
       gap: 20px;
       margin-top: 28px;
+    }
+
+    .aw-junction {
+      position: static;
+      grid-area: auto;
+      justify-self: center;
+      max-width: 100%;
+      transform: none;
+      gap: 8px;
+      padding: 2px 14px 2px 4px;
+      border: 2px solid var(--p-line);
+      border-radius: 999px;
+      pointer-events: auto;
+    }
+
+    .aw-junction svg { width: 40px; height: 40px; }
+    .aw-junction .aw-junction-info,
+    .aw-junction:hover .aw-junction-info, .aw-junction:focus-visible .aw-junction-info {
+      position: static;
+      display: flex;
+      flex-wrap: wrap;
+      white-space: normal;
+      transform: none;
+      padding: 0;
+      border: 0;
+      background: transparent;
     }
 
     .lang-card {
@@ -6595,10 +6673,23 @@
       b.title = tip; b.setAttribute("aria-label", tip);
     }
 
+    function awerukPickerLink() {
+      var sm = langSummary("aw");
+      var stats = sm.n ? sm.n + (sm.n === 1 ? " palabra" : " palabras") : "";
+      if (sm.due) stats += " · " + sm.due + " por repasar";
+      return '<a class="aw-junction" href="#aw" aria-label="Aweruk' + (stats ? ', ' + stats : '') + '">' +
+        '<svg viewBox="0 0 88 88" aria-hidden="true" focusable="false">' +
+          '<defs><pattern id="aw-junction-flag" patternUnits="userSpaceOnUse" width="88" height="88">' +
+            '<rect width="88" height="88" fill="#531238"/><image href="logo/aweruk.png" x="24.5" y="31" width="39" height="26"/>' +
+          '</pattern></defs>' +
+          '<path fill="url(#aw-junction-flag)" d="M38 7Q38 2 44 2T50 7Q50 38 81 38Q86 38 86 44T81 50Q50 50 50 81Q50 86 44 86T38 81Q38 50 7 50Q2 50 2 44T7 38Q38 38 38 7Z"/>' +
+        '</svg><span class="aw-junction-info"><strong>Aweruk</strong>' + (stats ? '<span>' + stats + '</span>' : '') + '</span></a>';
+    }
+
     function buildPicker() {
       pickTodayFill();
       pickStreakFill();
-      document.getElementById("langGrid").innerHTML = LANGS.map(function (l) {
+      document.getElementById("langGrid").innerHTML = awerukPickerLink() + LANGS.filter(function (l) { return l.code !== "aw"; }).map(function (l) {
         var sm = langSummary(l.code), rows = "";
         if (sm.n) rows += sm.due
           ? '<span class="lc-row is-due"><span class="lc-badge">' + sm.due + "</span>por repasar</span>"
