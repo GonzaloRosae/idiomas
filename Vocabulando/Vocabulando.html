@@ -3395,7 +3395,10 @@
   }
 </style>
 <style>
-    #awPanel { margin: 1rem auto; width: min(94%, 920px); }
+    .aw-actions { display: inline-flex; align-items: center; gap: 1rem; }
+    #awDisconnect { margin: 0; }
+    #awStatus { flex: 1 1 16rem; }
+    #awConnect label { flex-wrap: wrap; max-width: 100%; }
     .aw-controls { display: flex; gap: .7rem 1rem; align-items: center; flex-wrap: wrap; }
     .aw-controls label { display: flex; align-items: center; gap: .5rem; }
     .aw-controls .in { width: auto; max-width: 100%; }
@@ -3495,12 +3498,16 @@
   <div class="data-slot"></div>
   <section id="awPanel" class="panel" aria-label="Repaso de Aweruk" hidden>
     <div class="aw-controls">
-      <label>Perfil de repaso <select id="awProfile" class="in"><option value="gonzalo">Gonzalo</option><option value="maria">María</option></select></label>
       <span id="awStatus" role="status"></span>
-      <button type="button" class="btn btn-ghost btn-sm" id="awRefresh">Actualizar</button>
-      <button type="button" class="link-btn" id="awDisconnect">Desconectar</button>
+      <div class="aw-actions" id="awActions" hidden>
+        <button type="button" class="btn btn-ghost btn-sm" id="awRefresh">Actualizar</button>
+        <button type="button" class="link-btn" id="awDisconnect">Desconectar</button>
+      </div>
     </div>
     <form id="awConnect" class="aw-controls">
+      <label>Perfil de este navegador <select id="awProfile" class="in" required>
+        <option value="" disabled>Elige tu perfil</option><option value="gonzalo">Gonzalo</option><option value="maria">María</option>
+      </select></label>
       <label>Clave de GitHub <input id="awToken" type="password" class="in" autocomplete="off" autocapitalize="none" spellcheck="false" required></label>
       <button class="btn btn-primary btn-sm">Conectar diccionario</button>
       <span>Usa una clave con permiso de lectura sobre el repositorio privado de Aweruk.</span>
@@ -5945,6 +5952,7 @@
 
     // abre el idioma: lee su archivo (o lo crea) y lo fusiona con lo que hubiera sin guardar
     async function doLoad(code) {
+      if (code === "aw" && !awProfile) return;
       var local = DATA.languages[code] || readCache(code) || emptyBucket();
       DATA.languages[code] = local;
       F.err[code] = null;
@@ -6788,6 +6796,7 @@
       if (!S.lang) return;
       if (S.lang === "aw" && S.tab === "crear") S.tab = "estudiar";
       document.querySelectorAll(".tab").forEach(function (b) { b.hidden = S.lang === "aw" && b.dataset.tab === "crear"; b.classList.toggle("is-active", b.dataset.tab === S.tab); });
+      if (S.lang === "aw" && !awProfile) { tabDueFill(true); view.innerHTML = ""; return; }
       if (!initDone || !loaded[S.lang]) { tabDueFill(true); view.innerHTML = '<div class="empty">Cargando el mazo…</div>'; return; }
       tabDueFill();
       var content = S.tab === "crear" ? renderCrear() : S.tab === "estudiar" ? renderEstudiar() : S.tab === "mazo" ? renderMazo() : renderActividad();
@@ -6849,9 +6858,9 @@
       document.getElementById("awProfile").value = awProfile;
       document.getElementById("awConnect").hidden = linked;
       document.getElementById("awConnect").querySelector("button").disabled = busy;
-      ["awRefresh", "awDisconnect"].forEach(function (id) {
-        var b = document.getElementById(id); b.hidden = !linked; b.disabled = busy;
-      });
+      document.getElementById("awActions").hidden = !linked;
+      document.getElementById("awRefresh").disabled = busy;
+      document.getElementById("awDisconnect").disabled = busy;
     }
     document.getElementById("awConnect").addEventListener("submit", function (ev) {
       ev.preventDefault();
@@ -6863,6 +6872,7 @@
     document.getElementById("awDisconnect").onclick = AW.disconnect;
     document.getElementById("awProfile").onchange = function () {
       var next = this.value;
+      if (AW.connected() || !next || next === awProfile) return;
       // Termina el guardado del repaso anterior antes de cambiar sus claves y su archivo.
       this.disabled = true;
       chain = chain.then(async function () {
@@ -7891,7 +7901,7 @@
     var mirrors = {};   // código → { raw, b, at }: copia local ya analizada, para no repetirlo mientras no cambie
     function peekBucket(code, fast) { // los datos de un idioma, esté abierto o no (los que no, de la copia local del navegador)
       if (loaded[code] && DATA.languages[code]) return DATA.languages[code];
-      if (code === "aw") return AW.apply(readCache(code) || emptyBucket());
+      if (code === "aw") return awProfile ? AW.apply(readCache(code) || emptyBucket()) : null;
       var m = mirrors[code];
       if (fast && m && Date.now() - m.at < 60000) return m.b;
       var raw = lsGet(K_DATA + storageCode(code));
@@ -9643,7 +9653,7 @@
     }
     function filePanel() {
       var st = F.state, ok = st === "connected", nm = "<b>«" + esc(F.name) + "»</b>";
-      if (S.lang === "aw") return '<section class="panel"><h2 class="panel-title">Progreso personal</h2><p class="act-sub">' +
+      if (S.lang === "aw") return '<section class="panel"><h2 class="panel-title">Progreso de ' + (awProfile === "maria" ? "María" : "Gonzalo") + '</h2><p class="act-sub">' +
         (ok && !F.err.aw ? 'Los repasos se guardan en «' + esc(fileName("aw")) + '».' : 'Los repasos se guardan en este navegador.') +
         '</p></section>';
       var label = ok ? "Guardando en la carpeta " + nm + " · este idioma: <b>" + esc(fileName(S.lang)) + "</b>"

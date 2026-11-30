@@ -87,7 +87,12 @@ window.AwerukStudy = (function () {
   }
   return {
     refresh, status, connected: () => !!read("key"), busy: () => busy,
-    profile: () => read("profile") === "maria" ? "maria" : "gonzalo",
+    profile() {
+      const saved = read("profile");
+      if (saved === "gonzalo" || saved === "maria") return saved;
+      // Antes del selector inicial, una conexión sin elección explícita pertenecía a Gonzalo.
+      return read("key") || deck ? "gonzalo" : "";
+    },
     remember: p => write("profile", p),
     disconnect() { if (!busy) { write("key", null); message = ""; notify(false); } },
     apply(b) {

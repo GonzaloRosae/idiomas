@@ -67,7 +67,7 @@ async function open(o = {}) {
   }, [o.seed || {}, o.prefs || {}]);
   if (o.url !== false) {
     await page.goto(BASE + (o.html || "Vocabulando.html") + "#" + (o.lang || "de"));
-    await page.waitForSelector("#view");
+    await page.waitForSelector(o.lang === "aw" ? "#awPanel" : "#view");
     await page.waitForFunction(() => !document.querySelector("#view .empty") || !/Cargando/.test(document.querySelector("#view").innerText));
     // Las pruebas de edición empiezan en Crear. La aplicación abre Estudiar desde el selector.
     if (o.lang !== "aw") await page.click('.tab[data-tab="crear"]');
@@ -1570,8 +1570,15 @@ test("Aweruk · aprobaciones, correcciones y perfiles sin conexión", async () =
   let offline = false;
   const privateCalls = [];
   p.on("request", req => { if (/wiktionary|tatoeba|mymemory/i.test(req.url())) privateCalls.push(req.url()); });
-  await p.route("https://api.github.com/**", r => offline ? r.abort() : r.fulfill({json:project}));
-  await p.fill("#awToken", "test-key"); await p.click("#awConnect button");
+  async function connectDevice(page, profile) {
+    await page.route("https://api.github.com/**", r => offline ? r.abort() : r.fulfill({json:project}));
+    eq(await page.locator("#awProfile").inputValue(), "", "un navegador nuevo pide elegir perfil");
+    await page.selectOption("#awProfile", profile);
+    await page.fill("#awToken", "test-key"); await page.click("#awConnect button");
+    await page.waitForSelector("#awRefresh");
+    ok(await page.locator("#awProfile").isHidden(), "el selector queda en la configuración");
+  }
+  await connectDevice(p, "gonzalo");
   await p.waitForSelector("#show"); await mazo(p);
   eq(await p.locator("li.row").count(), 1, "solo entra la raíz aprobada");
   eq(await txt(p.locator(".row-de")), "lemma", "se estudia el lema del diccionario");
@@ -1580,11 +1587,16 @@ test("Aweruk · aprobaciones, correcciones y perfiles sin conexión", async () =
   await p.click('[data-mode="rev"]'); await rateOnce(p, "Good");
   const before = await stored(p, "aw-gonzalo");
   eq(before.stats.reviewsTotal, 1, "Gonzalo tiene un repaso");
-  await p.selectOption("#awProfile","maria"); await p.waitForFunction(() => !document.getElementById("awProfile").disabled);
-  await study(p); await rateOnce(p,"Good");
-  const maria = await stored(p,"aw-maria");
+  const other = await open({lang:"aw"});
+  await connectDevice(other, "maria");
+  await study(other); await rateOnce(other,"Good");
+  await other.reload(); await other.waitForSelector("#awRefresh");
+  await other.click('.tab[data-tab="actividad"]');
+  ok(await other.getByRole("heading", {name:"Progreso de María"}).isVisible(), "el dispositivo recuerda a María");
+  const maria = await stored(other,"aw-maria");
   eq(Object.keys(maria.review), ["w1:word"], "la tarjeta inversa de Gonzalo no pasa a María");
-  await p.selectOption("#awProfile","gonzalo"); await p.waitForFunction(() => !document.getElementById("awProfile").disabled);
+  eq(await stored(other, "aw-gonzalo"), null, "el dispositivo de María solo guarda sus propios repasos");
+  noErrors(other);
   project.studyLemmas.p = "corrected";
   await p.click("#awRefresh"); await mazo(p); await p.waitForFunction(() => document.querySelector(".row-de")?.textContent === "corrected");
   eq((await stored(p,"aw-gonzalo")).review,before.review,"la corrección conserva el historial FSRS");
