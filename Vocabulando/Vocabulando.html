@@ -7826,7 +7826,7 @@
       return filtersActive() ? curList.length + " de " + n + " palabras" : n + " palabra" + (n === 1 ? "" : "s");
     }
     function deckBodyHtml() {
-      if (!S.deck.length && S.lang === "aw") return '<div class="empty">Aún no hay palabras aprobadas en este mazo.</div>';
+      if (!S.deck.length && S.lang === "aw") return '<div class="empty">Aún no hay palabras en este mazo.</div>';
       if (!S.deck.length) return '<div class="empty">Todavía no hay palabras. Añádelas en la pestaña Crear.</div>';
       if (!curList.length) return '<div class="empty">Ninguna entrada coincide con lo que buscas.<br><button class="link-btn js-freset">Quitar filtros</button></div>';
       return '<ul class="deck-list">' + rowsHtml(0, shownCount()) + "</ul>" + deckMoreHtml();
@@ -9413,7 +9413,7 @@
         body = '<div class="empty">' + (mode === "sentence" || mode === "dict"
           ? "No hay frases guardadas. Añade una oración de ejemplo al crear una palabra."
           : mode === "cloze" ? "Ninguna frase sirve para un hueco: hace falta una frase con su traducción en la que aparezca la palabra de la ficha."
-          : S.lang === "aw" ? "Las palabras con raíz aprobada aparecerán aquí al conectar el diccionario." : 'El mazo está vacío.<br><button class="link-btn" id="goCrear">Añadir palabras en Crear →</button>') + "</div>";
+          : S.lang === "aw" ? "Las palabras de Aweruk aparecerán aquí al conectar el diccionario." : 'El mazo está vacío.<br><button class="link-btn" id="goCrear">Añadir palabras en Crear →</button>') + "</div>";
       } else {
         if (!S.current) pickNext();
         if (!S.current) {

@@ -10,6 +10,15 @@ window.AwerukStudy = (function () {
     if (value === null) localStorage.removeItem(prefix + key);
     else localStorage.setItem(prefix + key, value);
   }
+  function recordedLemma(entry, citation) {
+    if (!citation || typeof citation.lemma !== "string") return "";
+    if (entry.form) {
+      if (entry.legacyRoot === entry.form && citation.root === entry.form) return citation.lemma;
+    } else if (typeof citation.cell === "string" && citation.source && entry.irr?.[citation.cell] === citation.source) {
+      return citation.lemma;
+    }
+    return "";
+  }
   function cards(project) {
     const lemmas = project.studyLemmas;
     if (!lemmas || typeof lemmas !== "object" || Array.isArray(lemmas) ||
@@ -24,8 +33,8 @@ window.AwerukStudy = (function () {
     }
     const deck = [];
     for (const e of project.lex) {
-      const word = approved.get(e.id + "\n" + norm(e.form));
-      if (!word || !norm(e.form) || !e.mean?.trim()) continue;
+      const word = approved.get(e.id + "\n" + norm(e.form)) || recordedLemma(e, project.studyCitations?.[e.id]);
+      if (!word || !e.mean?.trim()) continue;
       deck.push({ id: e.id, esWord: e.mean.trim(), deWord: word, esSent: (e.exTr || "").trim(),
         deSent: (e.ex || "").trim(), createdAt: Number(e.t) || 0 });
     }
@@ -40,8 +49,8 @@ window.AwerukStudy = (function () {
   function status() {
     if (busy) return "Consultando el diccionario…";
     if (message) return message;
-    if (!read("key")) return "Conecta el diccionario privado para recibir las palabras aprobadas.";
-    return deck ? deck.length + " palabras aprobadas · última consulta " + new Date(Number(read("updated"))).toLocaleString("es") : "Pendiente de sincronizar.";
+    if (!read("key")) return "Conecta el diccionario privado para cargar el vocabulario de repaso.";
+    return deck ? deck.length + " palabras para repasar · última consulta " + new Date(Number(read("updated"))).toLocaleString("es") : "Pendiente de sincronizar.";
   }
   async function refresh(key, force) {
     const token = key || read("key");

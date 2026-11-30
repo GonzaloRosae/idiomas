@@ -1591,6 +1591,24 @@ test("Aweruk · aprobaciones, correcciones y perfiles sin conexión", async () =
   offline = true;
   await p.reload(); await p.waitForFunction(() => document.getElementById("awStatus").textContent.includes("última copia"));
   await mazo(p); eq(await txt(p.locator(".row-de")), "corrected", "la última versión se puede repasar sin red");
+  offline = false;
+  project.lex.push(
+    {id:"v1", form:"base", legacyRoot:"base", mean:"saltar"},
+    {id:"pron", form:"", irr:{singular:"test"}, mean:"yo"},
+    {id:"stale", form:"otra", legacyRoot:"antes", mean:"cambiada"},
+    {id:"empty", form:"", irr:{}, mean:"sin forma"}
+  );
+  project.studyCitations = {
+    v1:{root:"base", lemma:"basefin"},
+    pron:{cell:"singular", source:"test", lemma:"test"},
+    stale:{root:"antes", lemma:"antesfin"},
+    empty:{cell:"singular", source:"borrada", lemma:"borrada"}
+  };
+  await p.click("#awRefresh");
+  await p.waitForFunction(() => document.querySelectorAll("li.row").length === 3);
+  const updated = await stored(p, "aw-gonzalo");
+  eq(updated.deck.map(e => e.deWord).sort(), ["basefin","corrected","test"], "se añaden el lema verbal histórico y el irregular vigente");
+  eq(updated.review, before.review, "actualizar el mazo antiguo conserva sus repasos");
   eq(privateCalls, [], "ninguna consulta a servicios de vocabulario");
   noErrors(p);
 });
