@@ -5630,9 +5630,9 @@
       { code: "pl", file: "polaco", name: "Polaco", native: "Polski", gender: MFN },
       { code: "en", file: "ingles", name: "Inglés", native: "English", gender: [] },
       { code: "de", file: "aleman", name: "Alemán", native: "Deutsch", gender: MFN },
-      { code: "el", file: "griego", name: "Griego", native: "Ελληνικά", gender: MFN }
+      { code: "el", file: "griego", name: "Griego", native: "Ελληνικά", gender: MFN },
+      { code: "aw", file: "aweruk", name: "Aweruk", native: "Aweruk", gender: [] }
     ];
-    LANGS.push({ code: "aw", file: "aweruk", name: "Aweruk", native: "Diccionario compartido", gender: [] });
     var AW = window.AwerukStudy, awProfile = AW.profile();
     function storageCode(c) { return c === "aw" ? "aw-" + awProfile : c; }
     var LANG_BY = {}; LANGS.forEach(function (l) { LANG_BY[l.code] = l; });
