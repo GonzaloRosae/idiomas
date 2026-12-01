@@ -6,7 +6,7 @@ import tempfile
 
 APP = Path(__file__).resolve().parent
 ASSETS = [
-    "Vocabulando.html", "aweruk.js", "sw.js", "manifest.webmanifest",
+    "Vocabulando.html", "aweruk.js", "suite-languages.js", "suite-languages.css", "sw.js", "manifest.webmanifest",
     "logo/aweruk.png", "logo/vocabulando.svg", "logo/vocabulando-512.png",
 ]
 

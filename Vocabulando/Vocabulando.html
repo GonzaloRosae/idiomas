@@ -1854,57 +1854,9 @@
     --pick-gap: calc(24 * var(--u));
     position: relative;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: var(--pick-gap);
     margin-top: calc(38 * var(--u));
-  }
-
-  /* El enlace se ancla al final de la celda superior izquierda del cruce. */
-  .aw-junction {
-    position: absolute;
-    grid-area: 1 / 2 / 2 / 3;
-    left: calc(100% + var(--pick-gap) / 2);
-    top: calc(100% + var(--pick-gap) / 2);
-    transform: translate(-50%, -50%);
-    z-index: 1;
-    display: flex;
-    align-items: center;
-    color: var(--p-ink);
-    text-decoration: none;
-    pointer-events: none;
-  }
-
-  .aw-junction svg {
-    display: block;
-    width: calc(88 * var(--u));
-    height: calc(88 * var(--u));
-    overflow: visible;
-    filter: drop-shadow(0 2px 0 var(--p-shadow));
-  }
-
-  .aw-junction path { stroke: var(--p-line); stroke-width: 2.5; pointer-events: visiblePainted; }
-  .aw-junction:hover path, .aw-junction:focus-visible path { stroke: var(--p-accent); stroke-width: 4; }
-
-  .aw-junction-info {
-    display: none;
-    align-items: center;
-    gap: .45em;
-    white-space: nowrap;
-    font-size: 14px;
-  }
-
-  .aw-junction-info strong { font-family: "Fredoka", sans-serif; font-size: 1.15em; }
-
-  .aw-junction:hover .aw-junction-info, .aw-junction:focus-visible .aw-junction-info {
-    display: flex;
-    position: absolute;
-    left: 50%;
-    bottom: 100%;
-    transform: translateX(-50%);
-    padding: 5px 10px;
-    border: 2px solid var(--p-line);
-    border-radius: 12px;
-    background: var(--p-card);
   }
 
   .lang-card {
@@ -1912,7 +1864,7 @@
     flex-direction: column;
     align-items: flex-start;
     min-height: calc(286 * var(--u));
-    padding: calc(30 * var(--u)) calc(30 * var(--u)) calc(28.8 * var(--u));
+    padding: calc(30 * var(--u)) calc(18 * var(--u)) calc(28.8 * var(--u));
     background: var(--p-card);
     border: calc(4 * var(--u)) solid var(--p-line);
     border-radius: calc(38 * var(--u));
@@ -2033,10 +1985,9 @@
   }
 
   .pick-foot {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: calc(8 * var(--u)) calc(24 * var(--u));
     margin-top: calc(39 * var(--u));
     font-family: "IBM Plex Mono", monospace;
@@ -2044,6 +1995,36 @@
     font-size: calc(17 * var(--u));
     line-height: 1.5;
     color: var(--p-muted);
+  }
+
+  .pick-foot .suite-add {
+    grid-area: 1 / 2;
+    justify-self: end;
+    margin: 0;
+    padding: .2em .75em;
+    min-height: 28px;
+    font: inherit;
+    line-height: 1.3;
+    white-space: nowrap;
+    color: var(--p-muted);
+    background: transparent;
+    border: 1px solid var(--p-line);
+    border-radius: 999px;
+  }
+
+  .pick-foot .suite-add:hover,
+  .pick-foot .suite-add:focus-visible {
+    color: var(--p-ink);
+    border-color: currentColor;
+  }
+
+  .pick-pill {
+    grid-column: 1 / -1;
+    overflow-wrap: anywhere;
+  }
+
+  .pick-pill:empty {
+    display: none;
   }
 
   .pick-pill i {
@@ -2964,7 +2945,6 @@
       grid-template-columns: repeat(2, 1fr);
     }
 
-    .aw-junction { grid-area: 2 / 1 / 3 / 2; }
 
     .pick-head {
       grid-template-columns: auto auto;
@@ -2987,9 +2967,21 @@
     }
   }
 
+  @media (min-width:861px) and (max-width:1180px) {
+    .pick-grid {
+      --u: .65px;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+
   @media (max-width:640px) {
     .pick {
       padding: 22px 16px 36px;
+    }
+
+    .pick-foot {
+      font-size: clamp(11px, 3vw, 14px);
+      column-gap: 10px;
     }
 
     .pick-top {
@@ -3061,32 +3053,6 @@
       grid-template-columns: 1fr;
       gap: 20px;
       margin-top: 28px;
-    }
-
-    .aw-junction {
-      position: static;
-      grid-area: auto;
-      justify-self: center;
-      max-width: 100%;
-      transform: none;
-      gap: 8px;
-      padding: 2px 14px 2px 4px;
-      border: 2px solid var(--p-line);
-      border-radius: 999px;
-      pointer-events: auto;
-    }
-
-    .aw-junction svg { width: 40px; height: 40px; }
-    .aw-junction .aw-junction-info,
-    .aw-junction:hover .aw-junction-info, .aw-junction:focus-visible .aw-junction-info {
-      position: static;
-      display: flex;
-      flex-wrap: wrap;
-      white-space: normal;
-      transform: none;
-      padding: 0;
-      border: 0;
-      background: transparent;
     }
 
     .lang-card {
@@ -3406,6 +3372,8 @@
     #awPanel [hidden], #awPanel[hidden], .tab[hidden] { display: none; }
     #awStatus, #awConnect span { font-size: .9rem; }
   </style>
+<link rel="stylesheet" href="suite-languages.css">
+<script src="suite-languages.js"></script>
 </head>
 
 <body class="theme-dark on-picker">
@@ -3433,6 +3401,7 @@
       </g>
     </symbol>
     <symbol id="fl-de" viewBox="0 0 30 20"><rect width="30" height="6.667" fill="#000"/><rect y="6.667" width="30" height="6.667" fill="#DD0000"/><rect y="13.333" width="30" height="6.667" fill="#FFCE00"/></symbol>
+    <symbol id="fl-no" viewBox="0 0 30 20"><rect width="30" height="20" fill="#ba0c2f"/><path d="M10 0v20M0 10h30" stroke="#fff" stroke-width="5"/><path d="M10 0v20M0 10h30" stroke="#00205b" stroke-width="2.5"/></symbol>
     <symbol id="fl-aw" viewBox="0 0 30 20"><image href="logo/aweruk.png" width="30" height="20"/></symbol>
     <symbol id="fl-el" viewBox="0 0 30 20"><rect width="30" height="20" fill="#0D5EAF"/><g fill="#fff"><rect y="2.222" width="30" height="2.222"/><rect y="6.667" width="30" height="2.222"/><rect y="11.111" width="30" height="2.222"/><rect y="15.556" width="30" height="2.222"/></g><rect width="11.111" height="11.111" fill="#0D5EAF"/><path d="M4.444 0h2.222v11.111H4.444zM0 4.444h11.111v2.222H0z" fill="#fff"/></symbol>
   </defs>
@@ -5626,16 +5595,31 @@
       { code: "fr", file: "frances", name: "Francés", native: "Français", gender: MF },
       { code: "it", file: "italiano", name: "Italiano", native: "Italiano", gender: MF },
       { code: "pt", file: "portugues", name: "Portugués", native: "Português", gender: MF },
+      { code: "no", file: "noruego", name: "Noruego", native: "Norsk bokmål", gender: MFN },
       { code: "ca", file: "catalan", name: "Catalán", native: "Català", gender: MF },
       { code: "pl", file: "polaco", name: "Polaco", native: "Polski", gender: MFN },
       { code: "en", file: "ingles", name: "Inglés", native: "English", gender: [] },
       { code: "de", file: "aleman", name: "Alemán", native: "Deutsch", gender: MFN },
-      { code: "el", file: "griego", name: "Griego", native: "Ελληνικά", gender: MFN },
-      { code: "aw", file: "aweruk", name: "Aweruk", native: "Aweruk", gender: [] }
+      { code: "aw", file: "aweruk", name: "Aweruk", native: "Aweruk", gender: [] },
+      { code: "el", file: "griego", name: "Griego", native: "Ελληνικά", gender: MFN }
     ];
     var AW = window.AwerukStudy, awProfile = AW.profile();
     function storageCode(c) { return c === "aw" ? "aw-" + awProfile : c; }
     var LANG_BY = {}; LANGS.forEach(function (l) { LANG_BY[l.code] = l; });
+
+    function registerLanguages() {
+      SuiteLanguages.all().forEach(function (l) {
+        if (LANG_BY[l.code]) return;
+        var item = {code:l.code, name:l.name, native:l.native, file:'idioma-' + l.code, gender:[]};
+        MM_CODE[l.code] = l.code;
+        if (typeof Intl.DisplayNames === "function") {
+          var english = new Intl.DisplayNames(["en"], {type:"language"}).of(l.code);
+          WIKT_EX_LANG[l.code] = IPA_LANG[l.code] = english;
+        }
+        LANG_BY[l.code] = item;
+        LANGS.push(item);
+      });
+    }
 
     // artículos que delatan el género (m masculino, f femenino, n neutro)
     var ARTICLES = {
@@ -5644,6 +5628,7 @@
       ca: { m: "el|els|un", f: "la|les|una|unes" },
       es: { m: "el|los|un|unos", f: "la|las|una|unas" },
       de: { m: "der", f: "die|eine", n: "das" },
+      no: { m: "en", f: "ei", n: "et" },
       el: { m: "ο|ένας", f: "η|μια|μία", n: "το|ένα" }
     };
     Object.keys(ARTICLES).forEach(function (c) {
@@ -5752,10 +5737,12 @@
       return '<div class="legend' + (right ? " legend-right" : "") + '">' + L.gender.map(function (g) { return '<span class="lg"><i style="background:var(--' + g[0] + ')"></i>' + g[1] + "</span>"; }).join("") + (extra || "") + "</div>";
     }
     function flag(cc) {
+      if (SuiteLanguages.get(cc)) return SuiteLanguages.flag(SuiteLanguages.get(cc));
       var l = LANG_BY[cc];
       return '<svg class="flag" viewBox="0 0 30 20" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + (l ? l.name.toLowerCase() : "español") + '"><use href="#fl-' + cc + '"/></svg>';
     }
     function flagBig(cc) {
+      if (SuiteLanguages.get(cc)) return SuiteLanguages.flag(SuiteLanguages.get(cc), "");
       return '<svg viewBox="0 0 30 20" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><use href="#fl-' + cc + '"/></svg>';
     }
     var ICON_SUGG = gsvg('<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 8h8M8 12h5"/>');
@@ -6383,7 +6370,7 @@
     // Si la palabra no lleva artículo ni género elegido, se consulta Wiktionary (API pública, solo se envía la palabra).
     // Se pinta solo si lo primero que lista Wiktionary para esa palabra es un sustantivo: así "doce" o "curto" (adjetivos) no se tiñen.
     var WIKT = "https://en.wiktionary.org/w/api.php";
-    var WIKT_LANG = { fr: "French", it: "Italian", pt: "Portuguese", ca: "Catalan", pl: "Polish", de: "German", el: "Greek" };
+    var WIKT_LANG = { fr: "French", it: "Italian", pt: "Portuguese", ca: "Catalan", pl: "Polish", de: "German", no: "Norwegian Bokmål", el: "Greek" };
     var POS_NAMES = /^(Noun|Proper noun|Verb|Adjective|Adverb|Pronoun|Numeral|Preposition|Postposition|Conjunction|Interjection|Article|Determiner|Particle|Participle|Contraction|Prefix|Suffix|Infix|Circumfix|Phrase|Proverb|Idiom|Letter|Symbol|Abbreviation|Initialism|Cardinal number|Ordinal number)$/;
 
     function wiktSection(text, name) {
@@ -6681,23 +6668,10 @@
       b.title = tip; b.setAttribute("aria-label", tip);
     }
 
-    function awerukPickerLink() {
-      var sm = langSummary("aw");
-      var stats = sm.n ? sm.n + (sm.n === 1 ? " palabra" : " palabras") : "";
-      if (sm.due) stats += " · " + sm.due + " por repasar";
-      return '<a class="aw-junction" href="#aw" aria-label="Aweruk' + (stats ? ', ' + stats : '') + '">' +
-        '<svg viewBox="0 0 88 88" aria-hidden="true" focusable="false">' +
-          '<defs><pattern id="aw-junction-flag" patternUnits="userSpaceOnUse" width="88" height="88">' +
-            '<rect width="88" height="88" fill="#531238"/><image href="logo/aweruk.png" x="24.5" y="31" width="39" height="26"/>' +
-          '</pattern></defs>' +
-          '<path fill="url(#aw-junction-flag)" d="M38 7Q38 2 44 2T50 7Q50 38 81 38Q86 38 86 44T81 50Q50 50 50 81Q50 86 44 86T38 81Q38 50 7 50Q2 50 2 44T7 38Q38 38 38 7Z"/>' +
-        '</svg><span class="aw-junction-info"><strong>Aweruk</strong>' + (stats ? '<span>' + stats + '</span>' : '') + '</span></a>';
-    }
-
     function buildPicker() {
       pickTodayFill();
       pickStreakFill();
-      document.getElementById("langGrid").innerHTML = awerukPickerLink() + LANGS.filter(function (l) { return l.code !== "aw"; }).map(function (l) {
+      document.getElementById("langGrid").innerHTML = LANGS.map(function (l) {
         var sm = langSummary(l.code), rows = "";
         if (sm.n) rows += sm.due
           ? '<span class="lc-row is-due"><span class="lc-badge">' + sm.due + "</span>por repasar</span>"
@@ -6705,8 +6679,8 @@
         rows += '<span class="lc-row' + (sm.n ? "" : " is-zero") + '"><span class="lc-badge">' + sm.n + "</span>" + (sm.n === 1 ? "palabra" : "palabras") + "</span>";
         return '<a class="lang-card" href="#' + l.code + '">' +
           '<span class="lc-flag">' + flagBig(l.code) + "</span>" +
-          '<span class="lc-name">' + l.name + "</span>" +
-          '<span class="lc-native">' + l.native + "</span>" +
+          '<span class="lc-name">' + esc(l.name) + "</span>" +
+          '<span class="lc-native">' + esc(l.native) + "</span>" +
           '<span class="lc-stats">' + rows + "</span></a>";
       }).join("");
     }
@@ -7109,8 +7083,8 @@
     // Solo se consulta al pulsar el botón. Tatoeba: frases escritas por personas con su traducción (CC BY 2.0 FR). No distingue el
     // portugués de Portugal del de Brasil, así que en portugués se marcan y se dejan al final las frases con rasgos brasileños.
     var TAT = "https://api.tatoeba.org/unstable/sentences";
-    var TAT_LANG = { es: "spa", fr: "fra", it: "ita", pt: "por", ca: "cat", pl: "pol", en: "eng", de: "deu", el: "ell" };
-    var MM_CODE = { es: "es", fr: "fr", it: "it", pt: "pt-PT", ca: "ca", pl: "pl", en: "en", de: "de", el: "el" };
+    var TAT_LANG = { es: "spa", fr: "fra", it: "ita", pt: "por", ca: "cat", pl: "pol", en: "eng", de: "deu", no: "nob", el: "ell" };
+    var MM_CODE = { es: "es", fr: "fr", it: "it", pt: "pt-PT", ca: "ca", pl: "pl", en: "en", de: "de", no: "nb", el: "el" };
     // nada de lookbehind en estas expresiones: Safari anterior a 16.4 lo rechaza al crearlas y dejaría toda la app en blanco
     var BR_WORDS = new RegExp("(?:^|[^\\p{L}])(?:você|ônibus|celular|geladeira|banheiro|café da manhã|trem|xícara|garota|moleque|abacaxi|suco|cadê|pra)s?(?![\\p{L}])", "iu");
     var BR_GERUND = new RegExp("(?:^|[^\\p{L}])(?:estou|está|estamos|estão|estava|estavam|estive|fico|fica|ficamos|ficam|continuo|continua|continuamos|continuam)\\s+\\p{L}+(?:ando|endo|indo)(?![\\p{L}])", "iu");
@@ -7133,6 +7107,7 @@
       });
     }
     async function tatSearch(from, q, to) { // 50 frases al azar (la ordenación por relevancia solo da "¡Casa!")
+      if (!TAT_LANG[from] || !TAT_LANG[to]) return [];
       var r = await fetchT(TAT + "?lang=" + TAT_LANG[from] + "&q=" + encodeURIComponent(q) + "&sort=random&limit=50&trans%3Alang=" + TAT_LANG[to] + "&showtrans%3Alang=" + TAT_LANG[to], 10000);
       if (!r.ok) throw new Error("HTTP " + r.status);
       return (await r.json()).data || [];
@@ -7642,7 +7617,7 @@
     // Solo en los idiomas con artículo y solo cuando se sabe que es un sustantivo: género elegido a mano o detectado en el Wikcionario
     // (que solo da género si lo primero que lista es un sustantivo: con verbos, adjetivos o expresiones no sale nada).
     // El ejemplo lleva el artículo que delata el género sin elisiones: indefinido en fr/it/ca, definido en de/pt/el.
-    var ART_EXAMPLE = { fr: { m: "un", f: "une" }, it: { m: "un", f: "una" }, ca: { m: "un", f: "una" }, pt: { m: "o", f: "a" }, de: { m: "der", f: "die", n: "das" }, el: { m: "ο", f: "η", n: "το" } };
+    var ART_EXAMPLE = { fr: { m: "un", f: "une" }, it: { m: "un", f: "una" }, ca: { m: "un", f: "una" }, pt: { m: "o", f: "a" }, de: { m: "der", f: "die", n: "das" }, no: { m: "en", f: "ei", n: "et" }, el: { m: "ο", f: "η", n: "το" } };
     function startsWithArticle(w, code) { // incluye los elididos (l'ascenseur, un'amica) y los plurales (les skis)
       var first = plain(w).trim().split(/\s+/)[0] || "";
       if (/^(?:l|d|dell|all|nell|sull|dall|quell|un)['’]./.test(first)) return true;
@@ -8992,7 +8967,7 @@
     // transcripciones de «Pronunciation» (<span class="IPA">: fonémicas entre barras /…/ y fonéticas entre corchetes […]), cada una con la
     // etiqueta de acento que le pone el Wiktionary (France, Quebec, Portugal, Brazil, UK, US…). Se muestra el acento europeo y se dice qué
     // variantes se han dejado fuera. No se guarda nada: solo se recuerda mientras la página está abierta.
-    var IPA_LANG = { fr: "French", it: "Italian", pt: "Portuguese", ca: "Catalan", pl: "Polish", en: "English", de: "German", el: "Greek" };
+    var IPA_LANG = { fr: "French", it: "Italian", pt: "Portuguese", ca: "Catalan", pl: "Polish", en: "English", de: "German", no: "Norwegian Bokmål", el: "Greek" };
     var IPA_NONEU = /\b(US|U\.S\.|USA|American|General American|GenAm|Canad\w*|Qu[eé]b[eé]c\w*|Louisiana|Acadian|Cajun|Australia\w*|New Zealand|NZ|South Africa\w*|India\w*|Brazil\w*|Brasil\w*|Rio de Janeiro|S[aã]o Paulo|Angola\w*|Mozambi\w*|Cape Verd\w*|Africa\w*|Caribbean|Latin America\w*|Mexic\w*|Argentin\w*|Chile\w*|Colombia\w*|Venezuel\w*|Puerto Ric\w*|Philippin\w*|Hong Kong|Singapore|Jamaic\w*|Nigeria\w*|Kenya\w*|Cuba\w*|Peru\w*)\b/i;
     var IPA_OTHEREU = /\b(Austria\w*|Switzerland|Swiss|Belgi\w*|Scotland|Scottish|Ireland|Irish|Wales|Welsh|Northern England|Yorkshire|Cockney|Estuary|Valencia\w*|Balearic|Majorc\w*|Minorc\w*|North-?Western|Alguer\w*|Northern|Southern Germany|Bavaria\w*)\b/i;
     var IPA_PREF = {
@@ -9333,9 +9308,9 @@
     // «usar la que haya». Una voz «xx-YY-zzz» cuenta como «xx-YY»; una etiqueta sin región («fr») solo se acepta donde la región por defecto es europea.
     var VOICE_EU = {
       fr: ["fr-FR", "fr-BE", "fr-CH", "fr-LU", "fr-MC", "fr"], it: ["it-IT", "it-CH", "it-SM", "it"], pt: ["pt-PT"], ca: ["ca-ES", "ca-AD", "ca-FR", "ca-IT", "ca"],
-      pl: ["pl-PL", "pl"], en: ["en-GB", "en-IE", "en-scotland"], de: ["de-DE", "de-AT", "de-CH", "de-LI", "de"], el: ["el-GR", "el-CY", "el"]
+      pl: ["pl-PL", "pl"], en: ["en-GB", "en-IE", "en-scotland"], de: ["de-DE", "de-AT", "de-CH", "de-LI", "de"], no: ["nb-NO", "nb", "no-NO", "no"], el: ["el-GR", "el-CY", "el"]
     };
-    var TTS_TAGS = { fr: ["fr-FR", "fr"], it: ["it-IT", "it"], pt: ["pt-PT", "pt-BR", "pt"], ca: ["ca-ES", "ca"], pl: ["pl-PL", "pl"], en: ["en-GB", "en-US", "en"], de: ["de-DE", "de"], el: ["el-GR", "el"] }; // si se permite cualquier voz
+    var TTS_TAGS = { fr: ["fr-FR", "fr"], it: ["it-IT", "it"], pt: ["pt-PT", "pt-BR", "pt"], ca: ["ca-ES", "ca"], pl: ["pl-PL", "pl"], en: ["en-GB", "en-US", "en"], de: ["de-DE", "de"], no: ["nb-NO", "nb", "no-NO", "no"], el: ["el-GR", "el"] }; // si se permite cualquier voz
     var ttsVoices = [];
     function ttsLoad() {
       try { ttsVoices = (window.speechSynthesis && typeof SpeechSynthesisUtterance !== "undefined") ? (window.speechSynthesis.getVoices() || []) : []; } catch (e) { ttsVoices = []; }
@@ -9401,7 +9376,7 @@
         switchBtn("clozeSw", S.clozeOn, "Practicar también frases con hueco (escribir la palabra que falta)") +
         (hasVoice ? switchBtn("dictSw", S.dictOn, "Practicar también dictado de frases (escuchar y escribir)") + switchBtn("autoSpeakSw", S.autoSpeak, "Pronunciar al mostrar la respuesta") : "") +
         "</div>" +
-        (hasVoice || S.lang === "aw" ? "" : '<p class="ss-note">Este navegador no tiene una voz con acento europeo para ' + langName() + ', así que no hay botones de pronunciación ni dictado (ver «Voces» en Actividad).</p>') +
+        (hasVoice || S.lang === "aw" ? "" : '<p class="ss-note">Este navegador no tiene una voz con acento europeo para ' + esc(langName()) + ', así que no hay botones de pronunciación ni dictado (ver «Voces» en Actividad).</p>') +
         "</div>";
     }
     function renderEstudiar() {
@@ -9536,7 +9511,7 @@
         var lab = i === 0 ? "hoy" : i === 1 ? "mañ." : d.toLocaleDateString("es-ES", { weekday: "short" }).replace(".", "");
         return '<div class="fc-col"><span class="fc-n">' + n + '</span><div class="fc-bar"><i style="height:' + Math.round(100 * n / mx) + '%"></i></div><span class="fc-d">' + lab + "</span></div>";
       }).join("");
-      return '<section class="panel"><h2 class="panel-title">Progreso · ' + LANG_BY[S.lang].name + '</h2><div class="st-grid">' +
+      return '<section class="panel"><h2 class="panel-title">Progreso · ' + esc(LANG_BY[S.lang].name) + '</h2><div class="st-grid">' +
         card("Último repaso", lastStudy()[0], lastStudy()[1]) +
         card("Retención", r.pct === null ? "—" : r.pct + " %", r.pct === null ? "faltan repasos de los últimos 30 días" : "de " + r.n + " repasos en 30 días") +
         card("Repasos hoy", fc[0], "pendientes de repasar") + "</div>" +
@@ -9596,7 +9571,7 @@
         var parts = [];
         if (r.p.due) parts.push("<b>" + r.p.due + "</b> por repasar");
         if (r.p.news) parts.push("<b>" + r.p.news + "</b> " + (r.p.news === 1 ? "nueva" : "nuevas"));
-        return '<li><a class="hoy-row" href="#' + r.l.code + '" data-lang="' + r.l.code + '">' + flag(r.l.code) + '<span class="hoy-name">' + r.l.name + "</span>" +
+        return '<li><a class="hoy-row" href="#' + r.l.code + '" data-lang="' + r.l.code + '">' + flag(r.l.code) + '<span class="hoy-name">' + esc(r.l.name) + "</span>" +
           '<span class="hoy-n">' + (parts.length ? parts.join(" · ") : "Al día") + '</span><span class="hoy-go">Estudiar →</span></a></li>';
       }).join("") + "</ul>" : '<p class="act-sub">Todavía no hay palabras en ningún idioma.</p>';
       var cj = conjSummary(), conj = "";
@@ -9627,7 +9602,7 @@
           "</div></div>";
       }
       return hoyPanel() + '<section class="panel">' +
-        '<div class="act-head"><h2 class="panel-title">Actividad · ' + LANG_BY[S.lang].name + '</h2>' +
+        '<div class="act-head"><h2 class="panel-title">Actividad · ' + esc(LANG_BY[S.lang].name) + '</h2>' +
         "</div>" +
         '<div class="act-grid">' +
         card("Palabras añadidas", addedToday, addedTotal) +
@@ -9679,7 +9654,7 @@
     function backupPanel() {
       return '<section class="panel">' +
         '<h2 class="panel-title">Copia de seguridad</h2>' +
-        '<p class="act-sub">Descarga el vocabulario de ' + langName() + ' o restáuralo desde un archivo. Al importar se fusiona con lo que ya tienes: se añaden las palabras que faltan y, en las tarjetas que coinciden, se queda el repaso más reciente (sirve para pasar tu progreso de un dispositivo a otro). Acepta también copias y archivos de datos de versiones anteriores.</p>' +
+        '<p class="act-sub">Descarga el vocabulario de ' + esc(langName()) + ' o restáuralo desde un archivo. Al importar se fusiona con lo que ya tienes: se añaden las palabras que faltan y, en las tarjetas que coinciden, se queda el repaso más reciente (sirve para pasar tu progreso de un dispositivo a otro). Acepta también copias y archivos de datos de versiones anteriores.</p>' +
         '<div class="backup-row">' +
         '<button class="btn btn-ghost" id="expJson">Exportar JSON</button>' +
         '<button class="btn btn-ghost" id="expCsv">Exportar CSV</button>' +
@@ -9688,8 +9663,8 @@
         "</div>" +
         '<input type="file" id="impFile" accept=".json,application/json" multiple hidden />' +
         '<div class="list-imp" id="listImp" hidden>' +
-        '<p class="act-sub" style="margin-top:0">Una palabra por línea: <b>español ; ' + langName() + '</b> y, si quieres, <b>; frase en español ; frase en ' + langName() + '</b>. Vale separar con punto y coma, tabulador o barra | (también sirve el CSV de «Exportar CSV»). Las palabras repetidas se omiten.</p>' +
-        '<textarea id="listText" class="in" rows="6" spellcheck="false" autocomplete="off" placeholder="la casa ; (la palabra en ' + langName() + ')"></textarea>' +
+        '<p class="act-sub" style="margin-top:0">Una palabra por línea: <b>español ; ' + esc(langName()) + '</b> y, si quieres, <b>; frase en español ; frase en ' + esc(langName()) + '</b>. Vale separar con punto y coma, tabulador o barra | (también sirve el CSV de «Exportar CSV»). Las palabras repetidas se omiten.</p>' +
+        '<textarea id="listText" class="in" rows="6" spellcheck="false" autocomplete="off" placeholder="la casa ; (la palabra en ' + esc(langName()) + ')"></textarea>' +
         '<div class="backup-row"><button class="btn btn-ghost btn-sm" id="listFile">Elegir archivo…</button><button class="btn btn-primary btn-sm" id="listCheck">Revisar</button></div>' +
         '<input type="file" id="listFileIn" accept=".csv,.txt,text/csv,text/plain" hidden />' +
         '<div id="listPrev"></div></div>' +
@@ -9953,6 +9928,17 @@
     document.addEventListener("visibilitychange", refreshAw);
     window.addEventListener("online", function () { AW.refresh(null, true); });
 
+    // Códigos de tres letras usados en las consultas de frases a Tatoeba.
+    'aa:aar af:afr ak:aka am:amh ar:ara as:asm az:aze ba:bak be:bel bg:bul bm:bam bn:ben bo:bod br:bre bs:bos ca:cat ce:che co:cos cs:ces cu:chu cv:chv cy:cym da:dan de:deu dv:div dz:dzo ee:ewe el:ell en:eng eo:epo es:spa et:est eu:eus fa:fas ff:ful fi:fin fo:fao fr:fra fy:fry ga:gle gd:gla gl:glg gn:grn gu:guj gv:glv ha:hau he:heb hi:hin hr:hrv hu:hun hy:hye ia:ina id:ind ig:ibo ii:iii is:isl it:ita iu:iku ja:jpn jv:jav ka:kat ki:kik kk:kaz kl:kal km:khm kn:kan ko:kor kr:kau ks:kas kw:cor ky:kir la:lat lb:ltz lg:lug ln:lin lo:lao lt:lit lu:lub lv:lav mg:mlg mi:mri mk:mkd ml:mal mn:mon mr:mar ms:msa mt:mlt my:mya nb:nob nd:nde ne:nep nl:nld nn:nno no:nor nr:nbl oc:oci om:orm or:ori os:oss pa:pan pl:pol ps:pus pt:por qu:que rm:roh rn:run ro:ron ru:rus rw:kin sa:san sc:srd sd:snd se:sme sg:sag si:sin sk:slk sl:slv sn:sna so:som sq:sqi sr:srp ss:ssw st:sot su:sun sv:swe sw:swa ta:tam te:tel tg:tgk th:tha ti:tir tk:tuk tn:tsn to:ton tr:tur ts:tso tt:tat ug:uig uk:ukr ur:urd uz:uzb ve:ven vi:vie vo:vol wo:wol xh:xho yi:yid yo:yor zh:zho zu:zul'.split(' ').forEach(function (pair) {
+      var parts = pair.split(':'); if (!TAT_LANG[parts[0]]) TAT_LANG[parts[0]] = parts[1];
+    });
+    registerLanguages();
+    var pickerGrid = document.getElementById("langGrid");
+    SuiteLanguages.mount(document.getElementById("pickPill"), pickerGrid);
+    window.addEventListener("suite-languages", function () {
+      registerLanguages(); buildPicker(); buildLangMenu();
+      if (!S.lang && LANG_BY[location.hash.slice(1)]) route();
+    });
     (async function () {
       buildPicker();
       applyTheme(lsGet(K_SHARED_THEME) === "light" || lsGet(K_SHARED_THEME) === "dark" ? lsGet(K_SHARED_THEME) : lsGet(K_THEME) === "light" ? "light" : "dark");
