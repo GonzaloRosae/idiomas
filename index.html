@@ -134,6 +134,8 @@ footer{margin-top:26px;font-family:var(--mono);font-size:11.5px;color:var(--ink-
 }
 @media (prefers-reduced-motion:reduce){.app,.lchip,.themebtn{transition:none}}
 </style>
+<link rel="stylesheet" href="Vocabulando/suite-languages.css">
+<script src="Vocabulando/suite-languages.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -152,7 +154,7 @@ footer{margin-top:26px;font-family:var(--mono);font-size:11.5px;color:var(--ink-
   <main>
     <section class="card hero">
       <h2 class="big">¿Qué quieres practicar?</h2>
-      <p class="lead">Cuatro webs que se complementan, con los mismos ocho idiomas: francés, italiano, portugués, catalán, polaco, inglés, alemán y griego.</p>
+      <p class="lead">Elige una lengua para abrir cualquiera de las cuatro aplicaciones en ese idioma.</p>
       <div class="pick" role="group" aria-label="Idioma con el que abrir las webs">
         <span class="pick-l">Abrir en</span>
         <div class="chips" id="chips"></div>
@@ -215,6 +217,8 @@ footer{margin-top:26px;font-family:var(--mono);font-size:11.5px;color:var(--ink-
 (function(){
   /* idioma con el que se abrirán las webs: va en la dirección (#fr, #pt…) y cada web entra directamente en él */
   const FLAGS = {
+  no:'<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ba0c2f"/><path d="M10 0v20M0 10h30" stroke="#fff" stroke-width="5"/><path d="M10 0v20M0 10h30" stroke="#00205b" stroke-width="2.5"/></svg>',
+  aw:'<img class="flag" alt="" src="Vocabulando/logo/aweruk.png">',
     en:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#012169"/><path d="M0 0 60 40M60 0 0 40" stroke="#fff" stroke-width="9"/><path d="M0 0 60 40M60 0 0 40" stroke="#C8102E" stroke-width="4"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="14"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg>',
     fr:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#fff"/><rect width="20" height="40" fill="#0055A4"/><rect x="40" width="20" height="40" fill="#EF4135"/></svg>',
     it:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#fff"/><rect width="20" height="40" fill="#008C45"/><rect x="40" width="20" height="40" fill="#CD212A"/></svg>',
@@ -224,11 +228,13 @@ footer{margin-top:26px;font-family:var(--mono);font-size:11.5px;color:var(--ink-
     ca:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#FCDD09"/><g fill="#DA121A"><rect y="4.44" width="60" height="4.44"/><rect y="13.33" width="60" height="4.44"/><rect y="22.22" width="60" height="4.44"/><rect y="31.11" width="60" height="4.44"/></g></svg>',
     el:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#0D5EAF"/><g fill="#fff"><rect y="4.44" width="60" height="4.44"/><rect y="13.33" width="60" height="4.44"/><rect y="22.22" width="60" height="4.44"/><rect y="31.11" width="60" height="4.44"/></g><rect width="22.22" height="22.22" fill="#0D5EAF"/><path d="M11.11 0V22.22M0 11.11H22.22" stroke="#fff" stroke-width="4.44"/></svg>'
   };
-  var ORDER = ['fr','it','pt','ca','pl','en','de','el'];
-  var NAME = { fr:'francés', it:'italiano', pt:'portugués', ca:'catalán', pl:'polaco', en:'inglés', de:'alemán', el:'griego' };
+  var ORDER = ['fr','it','pt','no','ca','pl','en','de','aw','el'];
+  var NAME = { fr:'francés', it:'italiano', pt:'portugués', ca:'catalán', pl:'polaco', en:'inglés', de:'alemán', no:'noruego', aw:'aweruk', el:'griego' };
   var box = document.getElementById('chips'), hint = document.getElementById('hint');
   var apps = Array.prototype.slice.call(document.querySelectorAll('.app'));
+  var current = '';
   function set(code){
+    current = code;
     Array.prototype.forEach.call(box.children, function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-lang') === code ? 'true' : 'false'); });
     apps.forEach(function(a){ a.href = a.getAttribute('data-base') + (code ? '#' + code : ''); });
     hint.textContent = code ? 'Las cuatro webs se abrirán directamente en ' + NAME[code] + '.' : 'Cada web te preguntará el idioma al abrirla.';
@@ -240,9 +246,20 @@ footer{margin-top:26px;font-family:var(--mono);font-size:11.5px;color:var(--ink-
     b.onclick = function(){ set(code); };
     box.appendChild(b);
   }
-  chip('', 'Cualquiera', 'Cualquier idioma');
-  ORDER.forEach(function(c){ chip(c, FLAGS[c] + '<span class="code">' + c.toUpperCase() + '</span>', NAME[c].charAt(0).toUpperCase() + NAME[c].slice(1)); });
-  set('');
+  /* las lenguas que se ven en la suite (sin las quitadas en «Modificar lenguas»), y se rehacen cuando cambian */
+  function buildChips(){
+    box.innerHTML = '';
+    chip('', 'Cualquiera', 'Cualquier idioma');
+    SuiteLanguages.order(ORDER).forEach(function(c){
+      var l = SuiteLanguages.get(c);
+      if (l) NAME[c] = l.name;
+      chip(c, (l ? SuiteLanguages.flag(l) : FLAGS[c]) + '<span class="code">' + c.toUpperCase() + '</span>', l ? l.name : NAME[c].charAt(0).toUpperCase() + NAME[c].slice(1));
+    });
+    set(current && SuiteLanguages.shown(current) ? current : '');
+  }
+  buildChips();
+  SuiteLanguages.mount(box, null, {flag: function(c){ return FLAGS[c]; }});
+  window.addEventListener('suite-languages', buildChips);
 })();
 </script>
 </body>

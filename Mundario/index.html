@@ -123,9 +123,9 @@ body{
 .hero{text-align:center;padding:38px 26px 32px;margin-top:14px}
 .hero .big{font-family:var(--display);font-weight:600;font-size:38px;line-height:1.15;margin:0 0 28px}
 .hero .lead{margin:0 auto 26px;text-align:center}
-/* columnas fijas (nunca auto-fit): con 8 idiomas siempre reparte 4+4, 2+2+2+2 o 1 por fila,
+/* columnas fijas (nunca auto-fit): con 10 idiomas siempre reparte 4+4, 2+2+2+2 o 1 por fila,
    jamás una última fila coja */
-.choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;max-width:960px;margin:0 auto}
+.choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-width:960px;margin:0 auto}
 .choice{
   background:var(--paper);border:var(--bd);border-radius:var(--r-card);box-shadow:var(--sh);
   padding:20px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:4px;
@@ -885,6 +885,12 @@ body.vcb footer{font-family:var(--mono);font-size:11px;letter-spacing:.04em;colo
   .mt-es{font-size:14px}
 }
 </style>
+<style>body.aw-study .themewrap .tabs { display:none }</style>
+<script src="../Vocabulando/aweruk.js"></script>
+<script src="../Vocabulando/aweruk-lesson.js"></script>
+<link rel="stylesheet" href="../Vocabulando/suite-languages.css">
+<script src="../Vocabulando/suite-languages.js"></script>
+<script src="../Vocabulando/suite-lesson.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1056,6 +1062,8 @@ body.vcb footer{font-family:var(--mono);font-size:11px;letter-spacing:.04em;colo
     </div>
   </div>
   <!-- aplicación -->
+  <section class="card main" id="personalStudy" hidden></section>
+  <section class="card main" id="awStudy" hidden></section>
   <div id="app" hidden>
     <div class="tabs" role="tablist" aria-label="Secciones">
       <button class="tab" id="tabLearn" role="tab" aria-selected="true">Aprender</button>
@@ -1076,8 +1084,12 @@ body.vcb footer{font-family:var(--mono);font-size:11px;letter-spacing:.04em;colo
    · «~» separa formas igual de válidas (la primera es la que se enseña; las demás también se aceptan).
    · En los temas con género (gender:true), «masculino/femenino»; sin barra, la forma vale para los dos.
    ====================================================================================================== */
-const LANG_ORDER = ['fr','it','pt','ca','pl','en','de','el'];
+const PICKER_ORDER = ['fr','it','pt','no','ca','pl','en','de','aw','el'];
+const LANG_ORDER = PICKER_ORDER.filter(code => code !== 'aw');
+const AW_LANGUAGE = {name:'Aweruk', native:'Aweruk'};
+const DATA_COLUMNS = ['fr','it','pt','ca','pl','en','de','el','no'];
 const LANGS = {
+  no:{ code:'no', name:'Noruego', native:'Norsk bokmål', tts:'nb-NO' },
   fr:{ code:'fr', name:'Francés',   native:'Français',  tts:'fr-FR' },
   it:{ code:'it', name:'Italiano',  native:'Italiano',  tts:'it-IT' },
   pt:{ code:'pt', name:'Portugués', native:'Português', tts:'pt-PT' },
@@ -1116,44 +1128,44 @@ const TOPICS = [
     el:'Hasta el 4 y en las centenas el griego cambia con el género; aquí van las formas neutras, que son las que se usan al contar. Antes de otra cifra, «εκατό» pasa a «εκατόν» (εκατόν ένα). El 7, 8 y 9 tienen dos formas: επτά/εφτά, οκτώ/οχτώ, εννέα/εννιά.'
   },
   rows:`
-0 · cero|zéro|zero|zero|zero|zero|zero|null|μηδέν
-1 · uno|un|uno|um|un|jeden|one|eins|ένα~ένας~μία
-2 · dos|deux|due|dois|dos|dwa|two|zwei|δύο
-3 · tres|trois|tre|três|tres|trzy|three|drei|τρία~τρεις
-4 · cuatro|quatre|quattro|quatro|quatre|cztery|four|vier|τέσσερα~τέσσερις
-5 · cinco|cinq|cinque|cinco|cinc|pięć|five|fünf|πέντε
-6 · seis|six|sei|seis|sis|sześć|six|sechs|έξι
-7 · siete|sept|sette|sete|set|siedem|seven|sieben|επτά~εφτά
-8 · ocho|huit|otto|oito|vuit|osiem|eight|acht|οκτώ~οχτώ
-9 · nueve|neuf|nove|nove|nou|dziewięć|nine|neun|εννέα~εννιά
-10 · diez|dix|dieci|dez|deu|dziesięć|ten|zehn|δέκα
-11 · once|onze|undici|onze|onze|jedenaście|eleven|elf|έντεκα
-12 · doce|douze|dodici|doze|dotze|dwanaście|twelve|zwölf|δώδεκα
-13 · trece|treize|tredici|treze|tretze|trzynaście|thirteen|dreizehn|δεκατρία~δεκατρείς
-14 · catorce|quatorze|quattordici|catorze|catorze|czternaście|fourteen|vierzehn|δεκατέσσερα~δεκατέσσερις
-15 · quince|quinze|quindici|quinze|quinze|piętnaście|fifteen|fünfzehn|δεκαπέντε
-16 · dieciséis|seize|sedici|dezasseis~dezesseis|setze|szesnaście|sixteen|sechzehn|δεκαέξι
-17 · diecisiete|dix-sept|diciassette|dezassete~dezessete|disset|siedemnaście|seventeen|siebzehn|δεκαεπτά
-18 · dieciocho|dix-huit|diciotto|dezoito|divuit|osiemnaście|eighteen|achtzehn|δεκαοκτώ
-19 · diecinueve|dix-neuf|diciannove|dezanove~dezenove|dinou|dziewiętnaście|nineteen|neunzehn|δεκαεννέα~δεκαεννιά
-20 · veinte|vingt|venti|vinte|vint|dwadzieścia|twenty|zwanzig|είκοσι
-21 · veintiuno|vingt et un|ventuno|vinte e um|vint-i-u|dwadzieścia jeden|twenty-one|einundzwanzig|είκοσι ένα
-30 · treinta|trente|trenta|trinta|trenta|trzydzieści|thirty|dreißig|τριάντα
-35 · treinta y cinco|trente-cinq|trentacinque|trinta e cinco|trenta-cinc|trzydzieści pięć|thirty-five|fünfunddreißig|τριάντα πέντε
-40 · cuarenta|quarante|quaranta|quarenta|quaranta|czterdzieści|forty|vierzig|σαράντα
-50 · cincuenta|cinquante|cinquanta|cinquenta|cinquanta|pięćdziesiąt|fifty|fünfzig|πενήντα
-60 · sesenta|soixante|sessanta|sessenta|seixanta|sześćdziesiąt|sixty|sechzig|εξήντα
-70 · setenta|soixante-dix|settanta|setenta|setanta|siedemdziesiąt|seventy|siebzig|εβδομήντα
-72 · setenta y dos|soixante-douze|settantadue|setenta e dois|setanta-dos|siedemdziesiąt dwa|seventy-two|zweiundsiebzig|εβδομήντα δύο
-80 · ochenta|quatre-vingts|ottanta|oitenta|vuitanta|osiemdziesiąt|eighty|achtzig|ογδόντα
-90 · noventa|quatre-vingt-dix|novanta|noventa|noranta|dziewięćdziesiąt|ninety|neunzig|ενενήντα
-99 · noventa y nueve|quatre-vingt-dix-neuf|novantanove|noventa e nove|noranta-nou|dziewięćdziesiąt dziewięć|ninety-nine|neunundneunzig|ενενήντα εννέα~ενενήντα εννιά
-100 · cien|cent|cento|cem|cent|sto|one hundred~a hundred|hundert|εκατό
-101 · ciento uno|cent un|centouno|cento e um|cent u|sto jeden|one hundred and one~a hundred and one|hunderteins~hundertundeins|εκατόν ένα
-200 · doscientos|deux cents|duecento|duzentos|dos-cents|dwieście|two hundred|zweihundert|διακόσια~διακόσιοι
-500 · quinientos|cinq cents|cinquecento|quinhentos|cinc-cents|pięćset|five hundred|fünfhundert|πεντακόσια~πεντακόσιοι
-1000 · mil|mille|mille|mil|mil|tysiąc|one thousand~a thousand|tausend~eintausend|χίλια~χίλιοι
-1 000 000 · un millón|un million|un milione|um milhão|un milió|milion~jeden milion|one million~a million|eine Million|ένα εκατομμύριο
+0 · cero|zéro|zero|zero|zero|zero|zero|null|μηδέν|null
+1 · uno|un|uno|um|un|jeden|one|eins|ένα~ένας~μία|én~en
+2 · dos|deux|due|dois|dos|dwa|two|zwei|δύο|to
+3 · tres|trois|tre|três|tres|trzy|three|drei|τρία~τρεις|tre
+4 · cuatro|quatre|quattro|quatro|quatre|cztery|four|vier|τέσσερα~τέσσερις|fire
+5 · cinco|cinq|cinque|cinco|cinc|pięć|five|fünf|πέντε|fem
+6 · seis|six|sei|seis|sis|sześć|six|sechs|έξι|seks
+7 · siete|sept|sette|sete|set|siedem|seven|sieben|επτά~εφτά|sju~syv
+8 · ocho|huit|otto|oito|vuit|osiem|eight|acht|οκτώ~οχτώ|åtte
+9 · nueve|neuf|nove|nove|nou|dziewięć|nine|neun|εννέα~εννιά|ni
+10 · diez|dix|dieci|dez|deu|dziesięć|ten|zehn|δέκα|ti
+11 · once|onze|undici|onze|onze|jedenaście|eleven|elf|έντεκα|elleve
+12 · doce|douze|dodici|doze|dotze|dwanaście|twelve|zwölf|δώδεκα|tolv
+13 · trece|treize|tredici|treze|tretze|trzynaście|thirteen|dreizehn|δεκατρία~δεκατρείς|tretten
+14 · catorce|quatorze|quattordici|catorze|catorze|czternaście|fourteen|vierzehn|δεκατέσσερα~δεκατέσσερις|fjorten
+15 · quince|quinze|quindici|quinze|quinze|piętnaście|fifteen|fünfzehn|δεκαπέντε|femten
+16 · dieciséis|seize|sedici|dezasseis~dezesseis|setze|szesnaście|sixteen|sechzehn|δεκαέξι|seksten
+17 · diecisiete|dix-sept|diciassette|dezassete~dezessete|disset|siedemnaście|seventeen|siebzehn|δεκαεπτά|sytten
+18 · dieciocho|dix-huit|diciotto|dezoito|divuit|osiemnaście|eighteen|achtzehn|δεκαοκτώ|atten
+19 · diecinueve|dix-neuf|diciannove|dezanove~dezenove|dinou|dziewiętnaście|nineteen|neunzehn|δεκαεννέα~δεκαεννιά|nitten
+20 · veinte|vingt|venti|vinte|vint|dwadzieścia|twenty|zwanzig|είκοσι|tjue
+21 · veintiuno|vingt et un|ventuno|vinte e um|vint-i-u|dwadzieścia jeden|twenty-one|einundzwanzig|είκοσι ένα|tjueen
+30 · treinta|trente|trenta|trinta|trenta|trzydzieści|thirty|dreißig|τριάντα|tretti
+35 · treinta y cinco|trente-cinq|trentacinque|trinta e cinco|trenta-cinc|trzydzieści pięć|thirty-five|fünfunddreißig|τριάντα πέντε|trettifem
+40 · cuarenta|quarante|quaranta|quarenta|quaranta|czterdzieści|forty|vierzig|σαράντα|førti
+50 · cincuenta|cinquante|cinquanta|cinquenta|cinquanta|pięćdziesiąt|fifty|fünfzig|πενήντα|femti
+60 · sesenta|soixante|sessanta|sessenta|seixanta|sześćdziesiąt|sixty|sechzig|εξήντα|seksti
+70 · setenta|soixante-dix|settanta|setenta|setanta|siedemdziesiąt|seventy|siebzig|εβδομήντα|sytti
+72 · setenta y dos|soixante-douze|settantadue|setenta e dois|setanta-dos|siedemdziesiąt dwa|seventy-two|zweiundsiebzig|εβδομήντα δύο|syttito
+80 · ochenta|quatre-vingts|ottanta|oitenta|vuitanta|osiemdziesiąt|eighty|achtzig|ογδόντα|åtti
+90 · noventa|quatre-vingt-dix|novanta|noventa|noranta|dziewięćdziesiąt|ninety|neunzig|ενενήντα|nitti
+99 · noventa y nueve|quatre-vingt-dix-neuf|novantanove|noventa e nove|noranta-nou|dziewięćdziesiąt dziewięć|ninety-nine|neunundneunzig|ενενήντα εννέα~ενενήντα εννιά|nittini
+100 · cien|cent|cento|cem|cent|sto|one hundred~a hundred|hundert|εκατό|hundre
+101 · ciento uno|cent un|centouno|cento e um|cent u|sto jeden|one hundred and one~a hundred and one|hunderteins~hundertundeins|εκατόν ένα|hundre og én
+200 · doscientos|deux cents|duecento|duzentos|dos-cents|dwieście|two hundred|zweihundert|διακόσια~διακόσιοι|to hundre
+500 · quinientos|cinq cents|cinquecento|quinhentos|cinc-cents|pięćset|five hundred|fünfhundert|πεντακόσια~πεντακόσιοι|fem hundre
+1000 · mil|mille|mille|mil|mil|tysiąc|one thousand~a thousand|tausend~eintausend|χίλια~χίλιοι|tusen
+1 000 000 · un millón|un million|un milione|um milhão|un milió|milion~jeden milion|one million~a million|eine Million|ένα εκατομμύριο|en million
 `},
 
 { id:'ord', name:'Ordinales', gender:true,
@@ -1169,16 +1181,16 @@ const TOPICS = [
     el:'Se declinan como adjetivos: πρώτος, πρώτη, πρώτο. Aquí van el masculino y el femenino.'
   },
   rows:`
-primero/primera|premier/première|primo/prima|primeiro/primeira|primer/primera|pierwszy/pierwsza|first|erste|πρώτος/πρώτη
-segundo/segunda|deuxième|secondo/seconda|segundo/segunda|segon/segona|drugi/druga|second|zweite|δεύτερος/δεύτερη
-tercero/tercera|troisième|terzo/terza|terceiro/terceira|tercer/tercera|trzeci/trzecia|third|dritte|τρίτος/τρίτη
-cuarto/cuarta|quatrième|quarto/quarta|quarto/quarta|quart/quarta|czwarty/czwarta|fourth|vierte|τέταρτος/τέταρτη
-quinto/quinta|cinquième|quinto/quinta|quinto/quinta|cinquè/cinquena|piąty/piąta|fifth|fünfte|πέμπτος/πέμπτη
-sexto/sexta|sixième|sesto/sesta|sexto/sexta|sisè/sisena|szósty/szósta|sixth|sechste|έκτος/έκτη
-séptimo/séptima|septième|settimo/settima|sétimo/sétima|setè/setena|siódmy/siódma|seventh|siebte|έβδομος/έβδομη
-octavo/octava|huitième|ottavo/ottava|oitavo/oitava|vuitè/vuitena|ósmy/ósma|eighth|achte|όγδοος/όγδοη
-noveno/novena|neuvième|nono/nona|nono/nona|novè/novena|dziewiąty/dziewiąta|ninth|neunte|ένατος/ένατη
-décimo/décima|dixième|decimo/decima|décimo/décima|desè/desena|dziesiąty/dziesiąta|tenth|zehnte|δέκατος/δέκατη
+primero/primera|premier/première|primo/prima|primeiro/primeira|primer/primera|pierwszy/pierwsza|first|erste|πρώτος/πρώτη|første
+segundo/segunda|deuxième|secondo/seconda|segundo/segunda|segon/segona|drugi/druga|second|zweite|δεύτερος/δεύτερη|andre
+tercero/tercera|troisième|terzo/terza|terceiro/terceira|tercer/tercera|trzeci/trzecia|third|dritte|τρίτος/τρίτη|tredje
+cuarto/cuarta|quatrième|quarto/quarta|quarto/quarta|quart/quarta|czwarty/czwarta|fourth|vierte|τέταρτος/τέταρτη|fjerde
+quinto/quinta|cinquième|quinto/quinta|quinto/quinta|cinquè/cinquena|piąty/piąta|fifth|fünfte|πέμπτος/πέμπτη|femte
+sexto/sexta|sixième|sesto/sesta|sexto/sexta|sisè/sisena|szósty/szósta|sixth|sechste|έκτος/έκτη|sjette
+séptimo/séptima|septième|settimo/settima|sétimo/sétima|setè/setena|siódmy/siódma|seventh|siebte|έβδομος/έβδομη|sjuende~syvende
+octavo/octava|huitième|ottavo/ottava|oitavo/oitava|vuitè/vuitena|ósmy/ósma|eighth|achte|όγδοος/όγδοη|åttende
+noveno/novena|neuvième|nono/nona|nono/nona|novè/novena|dziewiąty/dziewiąta|ninth|neunte|ένατος/ένατη|niende
+décimo/décima|dixième|decimo/decima|décimo/décima|desè/desena|dziesiąty/dziesiąta|tenth|zehnte|δέκατος/δέκατη|tiende
 `},
 { id:'cant', name:'Cantidades', gender:false,
   lead:'Porcentajes, fracciones, decimales y precios: cómo se leen en voz alta.',
@@ -1193,18 +1205,18 @@ décimo/décima|dixième|decimo/decima|décimo/décima|desè/desena|dziesiąty/d
     el:'Los decimales llevan coma («τρία κόμμα πέντε»). Las fracciones se forman con el ordinal neutro: ένα τρίτο, ένα τέταρτο.'
   },
   rows:`
-50 % · cincuenta por ciento|cinquante pour cent|cinquanta per cento|cinquenta por cento|cinquanta per cent|pięćdziesiąt procent|fifty percent~fifty per cent|fünfzig Prozent|πενήντα τοις εκατό
-½ · la mitad|la moitié|la metà|a metade|la meitat|połowa|half~a half|die Hälfte|το μισό
-⅓ · un tercio|un tiers|un terzo|um terço|un terç|jedna trzecia|a third~one third|ein Drittel|ένα τρίτο
-¼ · un cuarto|un quart|un quarto|um quarto|un quart|jedna czwarta~ćwierć|a quarter~one quarter~a fourth|ein Viertel|ένα τέταρτο
-¾ · tres cuartos|trois quarts|tre quarti|três quartos|tres quarts|trzy czwarte|three quarters~three fourths|drei Viertel|τρία τέταρτα
-3,5 · tres coma cinco|trois virgule cinq|tre virgola cinque|três vírgula cinco|tres coma cinc|trzy przecinek pięć~trzy i pięć dziesiątych|three point five|drei Komma fünf|τρία κόμμα πέντε
-3,50 € · tres euros con cincuenta|trois euros cinquante|tre euro e cinquanta|três euros e cinquenta~três euros e cinquenta cêntimos|tres euros amb cinquanta~tres euros amb cinquanta cèntims|trzy euro pięćdziesiąt~trzy euro i pięćdziesiąt centów|three euros fifty~three euros and fifty cents~three fifty|drei Euro fünfzig~drei Euro und fünfzig Cent|τρία ευρώ και πενήντα λεπτά~τρία ευρώ και πενήντα~τρία ευρώ πενήντα
+50 % · cincuenta por ciento|cinquante pour cent|cinquanta per cento|cinquenta por cento|cinquanta per cent|pięćdziesiąt procent|fifty percent~fifty per cent|fünfzig Prozent|πενήντα τοις εκατό|femti prosent
+½ · la mitad|la moitié|la metà|a metade|la meitat|połowa|half~a half|die Hälfte|το μισό|halvparten
+⅓ · un tercio|un tiers|un terzo|um terço|un terç|jedna trzecia|a third~one third|ein Drittel|ένα τρίτο|en tredel~en tredjedel
+¼ · un cuarto|un quart|un quarto|um quarto|un quart|jedna czwarta~ćwierć|a quarter~one quarter~a fourth|ein Viertel|ένα τέταρτο|en firedel~en fjerdedel
+¾ · tres cuartos|trois quarts|tre quarti|três quartos|tres quarts|trzy czwarte|three quarters~three fourths|drei Viertel|τρία τέταρτα|tre firedeler~tre fjerdedeler
+3,5 · tres coma cinco|trois virgule cinq|tre virgola cinque|três vírgula cinco|tres coma cinc|trzy przecinek pięć~trzy i pięć dziesiątych|three point five|drei Komma fünf|τρία κόμμα πέντε|tre komma fem
+3,50 € · tres euros con cincuenta|trois euros cinquante|tre euro e cinquanta|três euros e cinquenta~três euros e cinquenta cêntimos|tres euros amb cinquanta~tres euros amb cinquanta cèntims|trzy euro pięćdziesiąt~trzy euro i pięćdziesiąt centów|three euros fifty~three euros and fifty cents~three fifty|drei Euro fünfzig~drei Euro und fünfzig Cent|τρία ευρώ και πενήντα λεπτά~τρία ευρώ και πενήντα~τρία ευρώ πενήντα|tre euro og femti cent
 `}
   ] },
 
 { id:'hora', name:'La hora', group:'Tiempo', gender:false,
-  lead:'Cómo preguntar y decir la hora: en punto, y cuarto, y media, menos cuarto, diez minutos antes o después, mediodía, medianoche y las partes del día. Todas las frases usan la misma hora en los ocho idiomas, para que se vean las diferencias.',
+  lead:'Cómo preguntar y decir la hora: en punto, y cuarto, y media, menos cuarto, diez minutos antes o después, mediodía, medianoche y las partes del día. Todas las frases usan la misma hora en los diez idiomas, para que se vean las diferencias.',
   notes:{
     fr:'Se dice «et quart» (y cuarto), «et demie» (y media) y «moins le quart» (menos cuarto). Para las horas oficiales: «quinze heures trente».',
     it:'Se dice «Sono le…» (plural), salvo «È l\'una», «È mezzogiorno» y «È mezzanotte». «E mezza» (y media) y «meno un quarto» (menos cuarto).',
@@ -1216,21 +1228,21 @@ décimo/décima|dixième|decimo/decima|décimo/décima|desè/desena|dziesiąty/d
     el:'Se usa «και» (y) y «παρά» (menos): «τρεις και τέταρτο», «τέσσερις παρά τέταρτο». La una es femenina: «μία».'
   },
   rows:`
-¿Qué hora es?|Quelle heure est-il ?|Che ora è?~Che ore sono?|Que horas são?|Quina hora és?|Która jest godzina?~Która godzina?|What time is it?|Wie spät ist es?~Wie viel Uhr ist es?|Τι ώρα είναι;
-Son las tres en punto · 3:00|Il est trois heures|Sono le tre|São três horas|Són les tres|Jest trzecia|It's three o'clock~It is three o'clock|Es ist drei Uhr|Είναι τρεις η ώρα~Είναι τρεις
-Es la una · 1:00|Il est une heure|È l'una|É uma hora|És la una|Jest pierwsza|It's one o'clock~It is one o'clock|Es ist ein Uhr|Είναι μία η ώρα~Είναι μία
-Son las tres y cuarto · 3:15|Il est trois heures et quart|Sono le tre e un quarto~Sono le tre e quindici|São três e um quarto~São três e quinze|És un quart de quatre~Són les tres i quart|Jest kwadrans po trzeciej~Jest piętnaście po trzeciej~Jest trzecia piętnaście|It's a quarter past three~It's quarter past three~It's three fifteen|Es ist Viertel nach drei|Είναι τρεις και τέταρτο
-Son las tres y media · 3:30|Il est trois heures et demie|Sono le tre e mezza~Sono le tre e mezzo~Sono le tre e trenta|São três e meia~São três e trinta|Són dos quarts de quatre~Són les tres i mitja|Jest wpół do czwartej~Jest w pół do czwartej~Jest trzecia trzydzieści|It's half past three~It's three thirty|Es ist halb vier|Είναι τρεις και μισή
-Son las cuatro menos cuarto · 3:45|Il est quatre heures moins le quart|Sono le quattro meno un quarto~Sono le tre e quarantacinque|São quatro menos um quarto~É um quarto para as quatro|Són tres quarts de quatre~Són les quatre menys quart|Jest za kwadrans czwarta~Jest za piętnaście czwarta|It's a quarter to four~It's quarter to four~It's three forty-five|Es ist Viertel vor vier|Είναι τέσσερις παρά τέταρτο
-Son las tres y diez · 3:10|Il est trois heures dix|Sono le tre e dieci|São três e dez|Són les tres i deu|Jest dziesięć po trzeciej~Jest trzecia dziesięć|It's ten past three~It's three ten|Es ist zehn nach drei|Είναι τρεις και δέκα
-Son las cuatro menos diez · 3:50|Il est quatre heures moins dix|Sono le quattro meno dieci|São quatro menos dez~São dez para as quatro|Són les quatre menys deu|Jest za dziesięć czwarta~Jest dziesięć do czwartej|It's ten to four~It's three fifty|Es ist zehn vor vier|Είναι τέσσερις παρά δέκα
-Es mediodía · 12:00|Il est midi|È mezzogiorno|É meio-dia|És migdia|Jest południe~Jest dwunasta|It's noon~It's midday~It is noon~It is midday|Es ist Mittag~Es ist zwölf Uhr mittags|Είναι μεσημέρι~Είναι δώδεκα το μεσημέρι
-Es medianoche · 0:00|Il est minuit|È mezzanotte|É meia-noite|És mitjanit|Jest północ|It's midnight~It is midnight|Es ist Mitternacht|Είναι μεσάνυχτα~Είναι δώδεκα τα μεσάνυχτα
-a las ocho|à huit heures|alle otto|às oito horas~às oito|a les vuit|o ósmej~o godzinie ósmej|at eight o'clock~at eight|um acht Uhr~um acht|στις οκτώ~στις οχτώ
-¿A qué hora?|À quelle heure ?|A che ora?|A que horas?|A quina hora?|O której godzinie?~O której?|At what time?~What time?|Um wie viel Uhr?~Wann?|Τι ώρα;
-por la mañana|le matin|la mattina~di mattina|de manhã|al matí|rano|in the morning|morgens~am Morgen~vormittags|το πρωί
-por la tarde|l'après-midi|il pomeriggio~di pomeriggio|à tarde|a la tarda|po południu|in the afternoon|nachmittags~am Nachmittag|το απόγευμα
-por la noche|le soir~la nuit|la sera~la notte|à noite|a la nit|wieczorem~w nocy|in the evening~at night|abends~nachts~am Abend|το βράδυ~τη νύχτα
+¿Qué hora es?|Quelle heure est-il ?|Che ora è?~Che ore sono?|Que horas são?|Quina hora és?|Która jest godzina?~Która godzina?|What time is it?|Wie spät ist es?~Wie viel Uhr ist es?|Τι ώρα είναι;|Hva er klokka?~Hvor mye er klokken?
+Son las tres en punto · 3:00|Il est trois heures|Sono le tre|São três horas|Són les tres|Jest trzecia|It's three o'clock~It is three o'clock|Es ist drei Uhr|Είναι τρεις η ώρα~Είναι τρεις|Klokka er tre presis
+Es la una · 1:00|Il est une heure|È l'una|É uma hora|És la una|Jest pierwsza|It's one o'clock~It is one o'clock|Es ist ein Uhr|Είναι μία η ώρα~Είναι μία|Klokka er ett
+Son las tres y cuarto · 3:15|Il est trois heures et quart|Sono le tre e un quarto~Sono le tre e quindici|São três e um quarto~São três e quinze|És un quart de quatre~Són les tres i quart|Jest kwadrans po trzeciej~Jest piętnaście po trzeciej~Jest trzecia piętnaście|It's a quarter past three~It's quarter past three~It's three fifteen|Es ist Viertel nach drei|Είναι τρεις και τέταρτο|Klokka er kvart over tre
+Son las tres y media · 3:30|Il est trois heures et demie|Sono le tre e mezza~Sono le tre e mezzo~Sono le tre e trenta|São três e meia~São três e trinta|Són dos quarts de quatre~Són les tres i mitja|Jest wpół do czwartej~Jest w pół do czwartej~Jest trzecia trzydzieści|It's half past three~It's three thirty|Es ist halb vier|Είναι τρεις και μισή|Klokka er halv fire
+Son las cuatro menos cuarto · 3:45|Il est quatre heures moins le quart|Sono le quattro meno un quarto~Sono le tre e quarantacinque|São quatro menos um quarto~É um quarto para as quatro|Són tres quarts de quatre~Són les quatre menys quart|Jest za kwadrans czwarta~Jest za piętnaście czwarta|It's a quarter to four~It's quarter to four~It's three forty-five|Es ist Viertel vor vier|Είναι τέσσερις παρά τέταρτο|Klokka er kvart på fire
+Son las tres y diez · 3:10|Il est trois heures dix|Sono le tre e dieci|São três e dez|Són les tres i deu|Jest dziesięć po trzeciej~Jest trzecia dziesięć|It's ten past three~It's three ten|Es ist zehn nach drei|Είναι τρεις και δέκα|Klokka er ti over tre
+Son las cuatro menos diez · 3:50|Il est quatre heures moins dix|Sono le quattro meno dieci|São quatro menos dez~São dez para as quatro|Són les quatre menys deu|Jest za dziesięć czwarta~Jest dziesięć do czwartej|It's ten to four~It's three fifty|Es ist zehn vor vier|Είναι τέσσερις παρά δέκα|Klokka er ti på fire
+Es mediodía · 12:00|Il est midi|È mezzogiorno|É meio-dia|És migdia|Jest południe~Jest dwunasta|It's noon~It's midday~It is noon~It is midday|Es ist Mittag~Es ist zwölf Uhr mittags|Είναι μεσημέρι~Είναι δώδεκα το μεσημέρι|Det er midt på dagen
+Es medianoche · 0:00|Il est minuit|È mezzanotte|É meia-noite|És mitjanit|Jest północ|It's midnight~It is midnight|Es ist Mitternacht|Είναι μεσάνυχτα~Είναι δώδεκα τα μεσάνυχτα|Det er midnatt
+a las ocho|à huit heures|alle otto|às oito horas~às oito|a les vuit|o ósmej~o godzinie ósmej|at eight o'clock~at eight|um acht Uhr~um acht|στις οκτώ~στις οχτώ|klokka åtte~klokken åtte
+¿A qué hora?|À quelle heure ?|A che ora?|A que horas?|A quina hora?|O której godzinie?~O której?|At what time?~What time?|Um wie viel Uhr?~Wann?|Τι ώρα;|når?
+por la mañana|le matin|la mattina~di mattina|de manhã|al matí|rano|in the morning|morgens~am Morgen~vormittags|το πρωί|om morgenen
+por la tarde|l'après-midi|il pomeriggio~di pomeriggio|à tarde|a la tarda|po południu|in the afternoon|nachmittags~am Nachmittag|το απόγευμα|om ettermiddagen
+por la noche|le soir~la nuit|la sera~la notte|à noite|a la nit|wieczorem~w nocy|in the evening~at night|abends~nachts~am Abend|το βράδυ~τη νύχτα|om natta~om natten
 `},
 
 { id:'cal', name:'Calendario', group:'Tiempo',
@@ -1239,37 +1251,37 @@ por la noche|le soir~la nuit|la sera~la notte|à noite|a la nit|wieczorem~w nocy
 { id:'dias', name:'Días', gender:false,
   lead:'Los siete días de la semana.', notes:CAL_NOTES,
   rows:`
-lunes|lundi|lunedì|segunda-feira|dilluns|poniedziałek|Monday|Montag|Δευτέρα
-martes|mardi|martedì|terça-feira|dimarts|wtorek|Tuesday|Dienstag|Τρίτη
-miércoles|mercredi|mercoledì|quarta-feira|dimecres|środa|Wednesday|Mittwoch|Τετάρτη
-jueves|jeudi|giovedì|quinta-feira|dijous|czwartek|Thursday|Donnerstag|Πέμπτη
-viernes|vendredi|venerdì|sexta-feira|divendres|piątek|Friday|Freitag|Παρασκευή
-sábado|samedi|sabato|sábado|dissabte|sobota|Saturday|Samstag~Sonnabend|Σάββατο
-domingo|dimanche|domenica|domingo|diumenge|niedziela|Sunday|Sonntag|Κυριακή
+lunes|lundi|lunedì|segunda-feira|dilluns|poniedziałek|Monday|Montag|Δευτέρα|mandag
+martes|mardi|martedì|terça-feira|dimarts|wtorek|Tuesday|Dienstag|Τρίτη|tirsdag
+miércoles|mercredi|mercoledì|quarta-feira|dimecres|środa|Wednesday|Mittwoch|Τετάρτη|onsdag
+jueves|jeudi|giovedì|quinta-feira|dijous|czwartek|Thursday|Donnerstag|Πέμπτη|torsdag
+viernes|vendredi|venerdì|sexta-feira|divendres|piątek|Friday|Freitag|Παρασκευή|fredag
+sábado|samedi|sabato|sábado|dissabte|sobota|Saturday|Samstag~Sonnabend|Σάββατο|lørdag
+domingo|dimanche|domenica|domingo|diumenge|niedziela|Sunday|Sonntag|Κυριακή|søndag
 `},
 { id:'meses', name:'Meses', gender:false,
   lead:'Los doce meses del año.',
   rows:`
-enero|janvier|gennaio|janeiro|gener|styczeń|January|Januar~Jänner|Ιανουάριος
-febrero|février|febbraio|fevereiro|febrer|luty|February|Februar|Φεβρουάριος
-marzo|mars|marzo|março|març|marzec|March|März|Μάρτιος
-abril|avril|aprile|abril|abril|kwiecień|April|April|Απρίλιος
-mayo|mai|maggio|maio|maig|maj|May|Mai|Μάιος
-junio|juin|giugno|junho|juny|czerwiec|June|Juni|Ιούνιος
-julio|juillet|luglio|julho|juliol|lipiec|July|Juli|Ιούλιος
-agosto|août|agosto|agosto|agost|sierpień|August|August|Αύγουστος
-septiembre|septembre|settembre|setembro|setembre|wrzesień|September|September|Σεπτέμβριος
-octubre|octobre|ottobre|outubro|octubre|październik|October|Oktober|Οκτώβριος
-noviembre|novembre|novembre|novembro|novembre|listopad|November|November|Νοέμβριος
-diciembre|décembre|dicembre|dezembro|desembre|grudzień|December|Dezember|Δεκέμβριος
+enero|janvier|gennaio|janeiro|gener|styczeń|January|Januar~Jänner|Ιανουάριος|januar
+febrero|février|febbraio|fevereiro|febrer|luty|February|Februar|Φεβρουάριος|februar
+marzo|mars|marzo|março|març|marzec|March|März|Μάρτιος|mars
+abril|avril|aprile|abril|abril|kwiecień|April|April|Απρίλιος|april
+mayo|mai|maggio|maio|maig|maj|May|Mai|Μάιος|mai
+junio|juin|giugno|junho|juny|czerwiec|June|Juni|Ιούνιος|juni
+julio|juillet|luglio|julho|juliol|lipiec|July|Juli|Ιούλιος|juli
+agosto|août|agosto|agosto|agost|sierpień|August|August|Αύγουστος|august
+septiembre|septembre|settembre|setembro|setembre|wrzesień|September|September|Σεπτέμβριος|september
+octubre|octobre|ottobre|outubro|octubre|październik|October|Oktober|Οκτώβριος|oktober
+noviembre|novembre|novembre|novembro|novembre|listopad|November|November|Νοέμβριος|november
+diciembre|décembre|dicembre|dezembro|desembre|grudzień|December|Dezember|Δεκέμβριος|desember
 `},
 { id:'estac', name:'Estaciones', gender:false,
   lead:'Las cuatro estaciones.',
   rows:`
-primavera|le printemps|la primavera|a primavera|la primavera|wiosna|spring|der Frühling|η άνοιξη
-verano|l'été|l'estate|o verão|l'estiu|lato|summer|der Sommer|το καλοκαίρι
-otoño|l'automne|l'autunno|o outono|la tardor|jesień|autumn~fall|der Herbst|το φθινόπωρο
-invierno|l'hiver|l'inverno|o inverno|l'hivern|zima|winter|der Winter|ο χειμώνας
+primavera|le printemps|la primavera|a primavera|la primavera|wiosna|spring|der Frühling|η άνοιξη|vår
+verano|l'été|l'estate|o verão|l'estiu|lato|summer|der Sommer|το καλοκαίρι|sommer
+otoño|l'automne|l'autunno|o outono|la tardor|jesień|autumn~fall|der Herbst|το φθινόπωρο|høst
+invierno|l'hiver|l'inverno|o inverno|l'hivern|zima|winter|der Winter|ο χειμώνας|vinter
 `},
 { id:'anos', name:'Años', gender:false,
   lead:'Cómo se lee un año en voz alta, de 1492 a 2026.',
@@ -1284,15 +1296,15 @@ invierno|l'hiver|l'inverno|o inverno|l'hivern|zima|winter|der Winter|ο χειμ
     el:'Se leen con cardinales: «δύο χιλιάδες είκοσι έξι». Los años anteriores a 2000 empiezan por «χίλια» (1000): «χίλια εννιακόσια ενενήντα εννέα».'
   },
   rows:`
-1492 · mil cuatrocientos noventa y dos|mille quatre cent quatre-vingt-douze~quatorze cent quatre-vingt-douze|millequattrocentonovantadue|mil quatrocentos e noventa e dois|mil quatre-cents noranta-dos|tysiąc czterysta dziewięćdziesiąty drugi|fourteen ninety-two|vierzehnhundertzweiundneunzig|χίλια τετρακόσια ενενήντα δύο
-1789 · mil setecientos ochenta y nueve|mille sept cent quatre-vingt-neuf~dix-sept cent quatre-vingt-neuf|millesettecentoottantanove|mil setecentos e oitenta e nove|mil set-cents vuitanta-nou|tysiąc siedemset osiemdziesiąty dziewiąty|seventeen eighty-nine|siebzehnhundertneunundachtzig|χίλια επτακόσια ογδόντα εννέα
-1900 · mil novecientos|mille neuf cents~dix-neuf cents|millenovecento|mil e novecentos|mil nou-cents|tysiąc dziewięćsetny|nineteen hundred|neunzehnhundert|χίλια εννιακόσια
-1975 · mil novecientos setenta y cinco|mille neuf cent soixante-quinze~dix-neuf cent soixante-quinze|millenovecentosettantacinque|mil novecentos e setenta e cinco|mil nou-cents setanta-cinc|tysiąc dziewięćset siedemdziesiąty piąty|nineteen seventy-five|neunzehnhundertfünfundsiebzig|χίλια εννιακόσια εβδομήντα πέντε
-1999 · mil novecientos noventa y nueve|mille neuf cent quatre-vingt-dix-neuf~dix-neuf cent quatre-vingt-dix-neuf|millenovecentonovantanove|mil novecentos e noventa e nove|mil nou-cents noranta-nou|tysiąc dziewięćset dziewięćdziesiąty dziewiąty|nineteen ninety-nine|neunzehnhundertneunundneunzig|χίλια εννιακόσια ενενήντα εννέα~χίλια εννιακόσια ενενήντα εννιά
-2000 · dos mil|deux mille|duemila|dois mil|dos mil|dwutysięczny~dwa tysiące|two thousand|zweitausend|δύο χιλιάδες
-2010 · dos mil diez|deux mille dix|duemiladieci|dois mil e dez|dos mil deu|dwa tysiące dziesiąty|twenty ten~two thousand ten~two thousand and ten|zweitausendzehn~zwanzigzehn|δύο χιλιάδες δέκα
-2020 · dos mil veinte|deux mille vingt|duemilaventi|dois mil e vinte|dos mil vint|dwa tysiące dwudziesty|twenty twenty~two thousand twenty~two thousand and twenty|zweitausendzwanzig~zwanzigzwanzig|δύο χιλιάδες είκοσι
-2026 · dos mil veintiséis|deux mille vingt-six|duemilaventisei|dois mil e vinte e seis|dos mil vint-i-sis|dwa tysiące dwudziesty szósty|twenty twenty-six~two thousand twenty-six~two thousand and twenty-six|zweitausendsechsundzwanzig|δύο χιλιάδες είκοσι έξι
+1492 · mil cuatrocientos noventa y dos|mille quatre cent quatre-vingt-douze~quatorze cent quatre-vingt-douze|millequattrocentonovantadue|mil quatrocentos e noventa e dois|mil quatre-cents noranta-dos|tysiąc czterysta dziewięćdziesiąty drugi|fourteen ninety-two|vierzehnhundertzweiundneunzig|χίλια τετρακόσια ενενήντα δύο|fjorten nittito
+1789 · mil setecientos ochenta y nueve|mille sept cent quatre-vingt-neuf~dix-sept cent quatre-vingt-neuf|millesettecentoottantanove|mil setecentos e oitenta e nove|mil set-cents vuitanta-nou|tysiąc siedemset osiemdziesiąty dziewiąty|seventeen eighty-nine|siebzehnhundertneunundachtzig|χίλια επτακόσια ογδόντα εννέα|sytten åttini
+1900 · mil novecientos|mille neuf cents~dix-neuf cents|millenovecento|mil e novecentos|mil nou-cents|tysiąc dziewięćsetny|nineteen hundred|neunzehnhundert|χίλια εννιακόσια|nitten hundre
+1975 · mil novecientos setenta y cinco|mille neuf cent soixante-quinze~dix-neuf cent soixante-quinze|millenovecentosettantacinque|mil novecentos e setenta e cinco|mil nou-cents setanta-cinc|tysiąc dziewięćset siedemdziesiąty piąty|nineteen seventy-five|neunzehnhundertfünfundsiebzig|χίλια εννιακόσια εβδομήντα πέντε|nitten syttifem
+1999 · mil novecientos noventa y nueve|mille neuf cent quatre-vingt-dix-neuf~dix-neuf cent quatre-vingt-dix-neuf|millenovecentonovantanove|mil novecentos e noventa e nove|mil nou-cents noranta-nou|tysiąc dziewięćset dziewięćdziesiąty dziewiąty|nineteen ninety-nine|neunzehnhundertneunundneunzig|χίλια εννιακόσια ενενήντα εννέα~χίλια εννιακόσια ενενήντα εννιά|nitten nittini
+2000 · dos mil|deux mille|duemila|dois mil|dos mil|dwutysięczny~dwa tysiące|two thousand|zweitausend|δύο χιλιάδες|to tusen
+2010 · dos mil diez|deux mille dix|duemiladieci|dois mil e dez|dos mil deu|dwa tysiące dziesiąty|twenty ten~two thousand ten~two thousand and ten|zweitausendzehn~zwanzigzehn|δύο χιλιάδες δέκα|to tusen og ti~tjue ti
+2020 · dos mil veinte|deux mille vingt|duemilaventi|dois mil e vinte|dos mil vint|dwa tysiące dwudziesty|twenty twenty~two thousand twenty~two thousand and twenty|zweitausendzwanzig~zwanzigzwanzig|δύο χιλιάδες είκοσι|to tusen og tjue~tjue tjue
+2026 · dos mil veintiséis|deux mille vingt-six|duemilaventisei|dois mil e vinte e seis|dos mil vint-i-sis|dwa tysiące dwudziesty szósty|twenty twenty-six~two thousand twenty-six~two thousand and twenty-six|zweitausendsechsundzwanzig|δύο χιλιάδες είκοσι έξι|to tusen og tjueseks~tjue tjueseks
 `},
 { id:'fechas', name:'Fechas', gender:false,
   lead:'Cómo se dice una fecha, y las preguntas y palabras de siempre: hoy, ayer, mañana.',
@@ -1307,13 +1319,13 @@ invierno|l'hiver|l'inverno|o inverno|l'hivern|zima|winter|der Winter|ο χειμ
     el:'Se usa el cardinal y el mes en genitivo: «πέντε Μαΐου». El día 1 lleva ordinal: «πρώτη Μαΐου».'
   },
   rows:`
-el cinco de mayo · 5/5|le cinq mai|il cinque maggio|o cinco de maio~cinco de maio|el cinc de maig|piąty maja~piątego maja|the fifth of May~May the fifth~May fifth|der fünfte Mai~am fünften Mai|πέντε Μαΐου~η πέμπτη Μαΐου
-el primero de mayo · 1/5|le premier mai|il primo maggio|o primeiro de maio~primeiro de maio|l'u de maig~el primer de maig|pierwszy maja~pierwszego maja|the first of May~May the first~May first|der erste Mai~am ersten Mai|πρώτη Μαΐου~η πρώτη Μαΐου~πρώτο Μαΐου
-¿Qué día es hoy?|Quel jour sommes-nous ?~On est quel jour ?~Quel jour est-on aujourd'hui ?|Che giorno è oggi?|Que dia é hoje?|Quin dia és avui?|Jaki jest dzisiaj dzień?|What day is it today?|Welcher Tag ist heute?|Τι μέρα είναι σήμερα;
-¿Qué fecha es hoy?|Quelle est la date aujourd'hui ?|Che data è oggi?~Quanti ne abbiamo oggi?|Qual é a data de hoje?~Que dia do mês é hoje?|Quina data és avui?~A quants som avui?|Którego dzisiaj mamy?~Jaka jest dzisiaj data?|What's the date today?~What is the date today?|Welches Datum haben wir heute?~Der Wievielte ist heute?|Τι ημερομηνία είναι σήμερα;
-hoy|aujourd'hui|oggi|hoje|avui|dzisiaj|today|heute|σήμερα
-ayer|hier|ieri|ontem|ahir|wczoraj|yesterday|gestern|χθες~εχθές
-mañana · el día siguiente|demain|domani|amanhã|demà|jutro|tomorrow|morgen|αύριο
+el cinco de mayo · 5/5|le cinq mai|il cinque maggio|o cinco de maio~cinco de maio|el cinc de maig|piąty maja~piątego maja|the fifth of May~May the fifth~May fifth|der fünfte Mai~am fünften Mai|πέντε Μαΐου~η πέμπτη Μαΐου|femte mai
+el primero de mayo · 1/5|le premier mai|il primo maggio|o primeiro de maio~primeiro de maio|l'u de maig~el primer de maig|pierwszy maja~pierwszego maja|the first of May~May the first~May first|der erste Mai~am ersten Mai|πρώτη Μαΐου~η πρώτη Μαΐου~πρώτο Μαΐου|første mai
+¿Qué día es hoy?|Quel jour sommes-nous ?~On est quel jour ?~Quel jour est-on aujourd'hui ?|Che giorno è oggi?|Que dia é hoje?|Quin dia és avui?|Jaki jest dzisiaj dzień?|What day is it today?|Welcher Tag ist heute?|Τι μέρα είναι σήμερα;|Hvilken dag er det i dag?
+¿Qué fecha es hoy?|Quelle est la date aujourd'hui ?|Che data è oggi?~Quanti ne abbiamo oggi?|Qual é a data de hoje?~Que dia do mês é hoje?|Quina data és avui?~A quants som avui?|Którego dzisiaj mamy?~Jaka jest dzisiaj data?|What's the date today?~What is the date today?|Welches Datum haben wir heute?~Der Wievielte ist heute?|Τι ημερομηνία είναι σήμερα;|Hvilken dato er det i dag?
+hoy|aujourd'hui|oggi|hoje|avui|dzisiaj|today|heute|σήμερα|i dag
+ayer|hier|ieri|ontem|ahir|wczoraj|yesterday|gestern|χθες~εχθές|i går
+mañana · el día siguiente|demain|domani|amanhã|demà|jutro|tomorrow|morgen|αύριο|i morgen
 `}
   ] },
 
@@ -1330,23 +1342,23 @@ mañana · el día siguiente|demain|domani|amanhã|demà|jutro|tomorrow|morgen|�
     el:'Se declinan como adjetivos (κόκκινος, κόκκινη, κόκκινο); aquí van masculino y femenino. Muchos colores son invariables: μπλε, ροζ, γκρι, καφέ, πορτοκαλί, μωβ, μπεζ.'
   },
   rows:`
-rojo/roja|rouge|rosso/rossa|vermelho/vermelha|vermell/vermella~roig/roja|czerwony/czerwona|red|rot|κόκκινος/κόκκινη
-azul|bleu/bleue|blu~azzurro/azzurra|azul|blau/blava|niebieski/niebieska|blue|blau|μπλε
-verde|vert/verte|verde|verde|verd/verda|zielony/zielona|green|grün|πράσινος/πράσινη
-amarillo/amarilla|jaune|giallo/gialla|amarelo/amarela|groc/groga|żółty/żółta|yellow|gelb|κίτρινος/κίτρινη
-naranja|orange|arancione~arancio|laranja|taronja|pomarańczowy/pomarańczowa|orange|orange|πορτοκαλί
-rosa|rose|rosa|rosa~cor-de-rosa|rosa|różowy/różowa|pink|rosa|ροζ
-morado/morada|violet/violette|viola|roxo/roxa~violeta|morat/morada~violeta|fioletowy/fioletowa|purple|lila~violett|μωβ~βιολετί
-marrón|marron~brun/brune|marrone|castanho/castanha~marrom|marró|brązowy/brązowa|brown|braun|καφέ
-negro/negra|noir/noire|nero/nera|preto/preta~negro/negra|negre/negra|czarny/czarna|black|schwarz|μαύρος/μαύρη
-blanco/blanca|blanc/blanche|bianco/bianca|branco/branca|blanc/blanca|biały/biała|white|weiß~weiss|άσπρος/άσπρη~λευκός/λευκή
-gris|gris/grise|grigio/grigia|cinzento/cinzenta~cinza|gris/grisa|szary/szara|gray~grey|grau|γκρι
-beige|beige|beige|bege|beix|beżowy/beżowa|beige|beige|μπεζ
-dorado/dorada|doré/dorée|dorato/dorata|dourado/dourada|daurat/daurada|złoty/złota|gold~golden|golden~goldfarben|χρυσός/χρυσή~χρυσαφί
-plateado/plateada|argenté/argentée|argento~argentato/argentata|prateado/prateada|platejat/platejada|srebrny/srebrna|silver|silbern~silber~silberfarben|ασημί~ασημένιος/ασημένια
-turquesa|turquoise|turchese|turquesa|turquesa|turkusowy/turkusowa|turquoise|türkis|τυρκουάζ
-claro/clara · para un color|clair/claire|chiaro/chiara|claro/clara|clar/clara|jasny/jasna|light|hell|ανοιχτός/ανοιχτή
-oscuro/oscura · para un color|foncé/foncée~sombre|scuro/scura|escuro/escura|fosc/fosca|ciemny/ciemna|dark|dunkel|σκούρος/σκούρη
+rojo/roja|rouge|rosso/rossa|vermelho/vermelha|vermell/vermella~roig/roja|czerwony/czerwona|red|rot|κόκκινος/κόκκινη|rød
+azul|bleu/bleue|blu~azzurro/azzurra|azul|blau/blava|niebieski/niebieska|blue|blau|μπλε|blå
+verde|vert/verte|verde|verde|verd/verda|zielony/zielona|green|grün|πράσινος/πράσινη|grønn
+amarillo/amarilla|jaune|giallo/gialla|amarelo/amarela|groc/groga|żółty/żółta|yellow|gelb|κίτρινος/κίτρινη|gul
+naranja|orange|arancione~arancio|laranja|taronja|pomarańczowy/pomarańczowa|orange|orange|πορτοκαλί|oransje
+rosa|rose|rosa|rosa~cor-de-rosa|rosa|różowy/różowa|pink|rosa|ροζ|rosa
+morado/morada|violet/violette|viola|roxo/roxa~violeta|morat/morada~violeta|fioletowy/fioletowa|purple|lila~violett|μωβ~βιολετί|lilla
+marrón|marron~brun/brune|marrone|castanho/castanha~marrom|marró|brązowy/brązowa|brown|braun|καφέ|brun
+negro/negra|noir/noire|nero/nera|preto/preta~negro/negra|negre/negra|czarny/czarna|black|schwarz|μαύρος/μαύρη|svart~sort
+blanco/blanca|blanc/blanche|bianco/bianca|branco/branca|blanc/blanca|biały/biała|white|weiß~weiss|άσπρος/άσπρη~λευκός/λευκή|hvit
+gris|gris/grise|grigio/grigia|cinzento/cinzenta~cinza|gris/grisa|szary/szara|gray~grey|grau|γκρι|grå
+beige|beige|beige|bege|beix|beżowy/beżowa|beige|beige|μπεζ|beige
+dorado/dorada|doré/dorée|dorato/dorata|dourado/dourada|daurat/daurada|złoty/złota|gold~golden|golden~goldfarben|χρυσός/χρυσή~χρυσαφί|gyllen
+plateado/plateada|argenté/argentée|argento~argentato/argentata|prateado/prateada|platejat/platejada|srebrny/srebrna|silver|silbern~silber~silberfarben|ασημί~ασημένιος/ασημένια|sølvfarget
+turquesa|turquoise|turchese|turquesa|turquesa|turkusowy/turkusowa|turquoise|türkis|τυρκουάζ|turkis
+claro/clara · para un color|clair/claire|chiaro/chiara|claro/clara|clar/clara|jasny/jasna|light|hell|ανοιχτός/ανοιχτή|lys
+oscuro/oscura · para un color|foncé/foncée~sombre|scuro/scura|escuro/escura|fosc/fosca|ciemny/ciemna|dark|dunkel|σκούρος/σκούρη|mørk
 `},
 
 { id:'frases', name:'Frases útiles', group:'Básicos',
@@ -1365,18 +1377,18 @@ oscuro/oscura · para un color|foncé/foncée~sombre|scuro/scura|escuro/escura|f
     el:'«Παρακαλώ» sirve para «por favor» y «de nada». «Γεια σου» (a un amigo) y «γεια σας» (a varios o con respeto) valen para hola y adiós.'
   },
   rows:`
-hola|salut~bonjour|ciao~salve|olá|hola|cześć|hello~hi|hallo|γεια σου~γεια
-adiós|au revoir|arrivederci~ciao|adeus~tchau|adéu|do widzenia~pa|goodbye~bye|auf Wiedersehen~tschüss|αντίο~γεια σου
-buenos días|bonjour|buongiorno|bom dia|bon dia|dzień dobry|good morning|guten Morgen|καλημέρα
-buenas tardes|bonjour~bon après-midi|buonasera~buon pomeriggio|boa tarde|bona tarda|dzień dobry|good afternoon|guten Tag|καλησπέρα
-buenas noches · al despedirse|bonne nuit|buonanotte|boa noite|bona nit|dobranoc|good night|gute Nacht|καληνύχτα
-por favor|s'il vous plaît~s'il te plaît|per favore~per piacere|por favor|si us plau~sisplau|proszę|please|bitte|παρακαλώ
-gracias|merci|grazie|obrigado~obrigada|gràcies|dziękuję~dzięki|thank you~thanks|danke|ευχαριστώ
-de nada|de rien|prego~di niente|de nada~não tem de quê|de res|nie ma za co~proszę|you're welcome~you are welcome~no problem|bitte~gern geschehen~keine Ursache|παρακαλώ~τίποτα
-perdón · para pedir paso o disculparse|pardon~excusez-moi|scusi~scusa~permesso|desculpe~com licença|perdó~disculpi|przepraszam|excuse me~sorry|Entschuldigung~Entschuldigen Sie|συγγνώμη~με συγχωρείτε
-lo siento|je suis désolé~désolé|mi dispiace|desculpe~lamento|ho sento|przepraszam|I'm sorry~I am sorry~sorry|es tut mir leid|λυπάμαι
-sí|oui|sì|sim|sí|tak|yes|ja|ναι
-no|non|no|não|no|nie|no|nein|όχι
+hola|salut~bonjour|ciao~salve|olá|hola|cześć|hello~hi|hallo|γεια σου~γεια|hei
+adiós|au revoir|arrivederci~ciao|adeus~tchau|adéu|do widzenia~pa|goodbye~bye|auf Wiedersehen~tschüss|αντίο~γεια σου|ha det~ha det bra
+buenos días|bonjour|buongiorno|bom dia|bon dia|dzień dobry|good morning|guten Morgen|καλημέρα|god morgen
+buenas tardes|bonjour~bon après-midi|buonasera~buon pomeriggio|boa tarde|bona tarda|dzień dobry|good afternoon|guten Tag|καλησπέρα|god ettermiddag
+buenas noches · al despedirse|bonne nuit|buonanotte|boa noite|bona nit|dobranoc|good night|gute Nacht|καληνύχτα|god natt
+por favor|s'il vous plaît~s'il te plaît|per favore~per piacere|por favor|si us plau~sisplau|proszę|please|bitte|παρακαλώ|vær så snill
+gracias|merci|grazie|obrigado~obrigada|gràcies|dziękuję~dzięki|thank you~thanks|danke|ευχαριστώ|takk
+de nada|de rien|prego~di niente|de nada~não tem de quê|de res|nie ma za co~proszę|you're welcome~you are welcome~no problem|bitte~gern geschehen~keine Ursache|παρακαλώ~τίποτα|vær så god~bare hyggelig
+perdón · para pedir paso o disculparse|pardon~excusez-moi|scusi~scusa~permesso|desculpe~com licença|perdó~disculpi|przepraszam|excuse me~sorry|Entschuldigung~Entschuldigen Sie|συγγνώμη~με συγχωρείτε|unnskyld
+lo siento|je suis désolé~désolé|mi dispiace|desculpe~lamento|ho sento|przepraszam|I'm sorry~I am sorry~sorry|es tut mir leid|λυπάμαι|beklager
+sí|oui|sì|sim|sí|tak|yes|ja|ναι|ja
+no|non|no|não|no|nie|no|nein|όχι|nei
 `},
 { id:'presentarse', name:'Presentarse', gender:false,
   lead:'Para presentarte y hablar de ti: nombre, procedencia, edad e idiomas.',
@@ -1391,18 +1403,18 @@ no|non|no|não|no|nie|no|nein|όχι
     el:'«Με λένε» significa literalmente «me llaman». La edad se «es»: είμαι είκοσι χρονών.'
   },
   rows:`
-me llamo|je m'appelle|mi chiamo|chamo-me|em dic|mam na imię~nazywam się|my name is|ich heiße~mein Name ist|με λένε
-¿cómo te llamas?|comment tu t'appelles ?~comment t'appelles-tu ?|come ti chiami?|como te chamas?|com et dius?|jak masz na imię?~jak się nazywasz?|what's your name?~what is your name?|wie heißt du?|πώς σε λένε;
-mucho gusto|enchanté~enchantée|piacere~molto piacere|prazer~muito prazer|encantat~encantada~molt de gust|miło mi~miło mi cię poznać|nice to meet you~pleased to meet you|freut mich~angenehm|χαίρω πολύ
-¿de dónde eres?|tu viens d'où ?~d'où viens-tu ?~tu es d'où ?|di dove sei?|de onde és?|d'on ets?|skąd jesteś?|where are you from?|woher kommst du?~woher bist du?|από πού είσαι;
-vengo de España|je viens d'Espagne|vengo dalla Spagna|venho de Espanha~sou de Espanha|vinc d'Espanya~sóc d'Espanya|pochodzę z Hiszpanii~jestem z Hiszpanii|I come from Spain~I'm from Spain~I am from Spain|ich komme aus Spanien~ich bin aus Spanien|έρχομαι από την Ισπανία~είμαι από την Ισπανία
-soy español · o española|je suis espagnol~je suis espagnole|sono spagnolo~sono spagnola|sou espanhol~sou espanhola|sóc espanyol~sóc espanyola|jestem Hiszpanem~jestem Hiszpanką|I'm Spanish~I am Spanish|ich bin Spanier~ich bin Spanierin|είμαι Ισπανός~είμαι Ισπανίδα
-tengo veinte años · 20|j'ai vingt ans|ho venti anni~ho vent'anni|tenho vinte anos|tinc vint anys|mam dwadzieścia lat|I'm twenty years old~I am twenty years old~I'm twenty|ich bin zwanzig Jahre alt~ich bin zwanzig|είμαι είκοσι χρονών~είμαι είκοσι ετών~έχω είκοσι χρόνια
-¿cuántos años tienes?|quel âge as-tu ?~tu as quel âge ?|quanti anni hai?|quantos anos tens?|quants anys tens?|ile masz lat?|how old are you?|wie alt bist du?|πόσο χρονών είσαι;~πόσων χρονών είσαι;
-hablo español|je parle espagnol|parlo spagnolo|falo espanhol|parlo espanyol|mówię po hiszpańsku|I speak Spanish|ich spreche Spanisch|μιλάω ισπανικά~μιλώ ισπανικά
-¿hablas inglés?|tu parles anglais ?~parles-tu anglais ?|parli inglese?|falas inglês?|parles anglès?|mówisz po angielsku?|do you speak English?|sprichst du Englisch?|μιλάς αγγλικά;
-no entiendo|je ne comprends pas|non capisco|não percebo~não entendo|no ho entenc~no entenc|nie rozumiem|I don't understand~I do not understand|ich verstehe nicht|δεν καταλαβαίνω
-más despacio, por favor|plus lentement, s'il vous plaît~plus doucement, s'il te plaît|più lentamente, per favore~più piano, per favore|mais devagar, por favor|més a poc a poc, si us plau|wolniej, proszę|more slowly, please~slower, please|langsamer, bitte|πιο αργά, παρακαλώ
+me llamo|je m'appelle|mi chiamo|chamo-me|em dic|mam na imię~nazywam się|my name is|ich heiße~mein Name ist|με λένε|jeg heter
+¿cómo te llamas?|comment tu t'appelles ?~comment t'appelles-tu ?|come ti chiami?|como te chamas?|com et dius?|jak masz na imię?~jak się nazywasz?|what's your name?~what is your name?|wie heißt du?|πώς σε λένε;|hva heter du?
+mucho gusto|enchanté~enchantée|piacere~molto piacere|prazer~muito prazer|encantat~encantada~molt de gust|miło mi~miło mi cię poznać|nice to meet you~pleased to meet you|freut mich~angenehm|χαίρω πολύ|hyggelig å møte deg
+¿de dónde eres?|tu viens d'où ?~d'où viens-tu ?~tu es d'où ?|di dove sei?|de onde és?|d'on ets?|skąd jesteś?|where are you from?|woher kommst du?~woher bist du?|από πού είσαι;|hvor kommer du fra?
+vengo de España|je viens d'Espagne|vengo dalla Spagna|venho de Espanha~sou de Espanha|vinc d'Espanya~sóc d'Espanya|pochodzę z Hiszpanii~jestem z Hiszpanii|I come from Spain~I'm from Spain~I am from Spain|ich komme aus Spanien~ich bin aus Spanien|έρχομαι από την Ισπανία~είμαι από την Ισπανία|jeg kommer fra Spania
+soy español · o española|je suis espagnol~je suis espagnole|sono spagnolo~sono spagnola|sou espanhol~sou espanhola|sóc espanyol~sóc espanyola|jestem Hiszpanem~jestem Hiszpanką|I'm Spanish~I am Spanish|ich bin Spanier~ich bin Spanierin|είμαι Ισπανός~είμαι Ισπανίδα|jeg er spansk
+tengo veinte años · 20|j'ai vingt ans|ho venti anni~ho vent'anni|tenho vinte anos|tinc vint anys|mam dwadzieścia lat|I'm twenty years old~I am twenty years old~I'm twenty|ich bin zwanzig Jahre alt~ich bin zwanzig|είμαι είκοσι χρονών~είμαι είκοσι ετών~έχω είκοσι χρόνια|jeg er tjue år
+¿cuántos años tienes?|quel âge as-tu ?~tu as quel âge ?|quanti anni hai?|quantos anos tens?|quants anys tens?|ile masz lat?|how old are you?|wie alt bist du?|πόσο χρονών είσαι;~πόσων χρονών είσαι;|hvor gammel er du?
+hablo español|je parle espagnol|parlo spagnolo|falo espanhol|parlo espanyol|mówię po hiszpańsku|I speak Spanish|ich spreche Spanisch|μιλάω ισπανικά~μιλώ ισπανικά|jeg snakker spansk
+¿hablas inglés?|tu parles anglais ?~parles-tu anglais ?|parli inglese?|falas inglês?|parles anglès?|mówisz po angielsku?|do you speak English?|sprichst du Englisch?|μιλάς αγγλικά;|snakker du engelsk?
+no entiendo|je ne comprends pas|non capisco|não percebo~não entendo|no ho entenc~no entenc|nie rozumiem|I don't understand~I do not understand|ich verstehe nicht|δεν καταλαβαίνω|jeg forstår ikke
+más despacio, por favor|plus lentement, s'il vous plaît~plus doucement, s'il te plaît|più lentamente, per favore~più piano, per favore|mais devagar, por favor|més a poc a poc, si us plau|wolniej, proszę|more slowly, please~slower, please|langsamer, bitte|πιο αργά, παρακαλώ|litt saktere, takk
 `},
 { id:'direcciones', name:'Direcciones', gender:false,
   lead:'Para preguntar y entender cómo llegar, y los puntos cardinales.',
@@ -1413,16 +1425,16 @@ más despacio, por favor|plus lentement, s'il vous plaît~plus doucement, s'il t
     el:'Los puntos cardinales llevan artículo (ο βορράς, ο νότος, η ανατολή, η δύση). Para «al norte de» se usan las formas βόρεια, νότια, ανατολικά y δυτικά.'
   },
   rows:`
-¿dónde está…?|où est…?|dov'è…?~dove è…?|onde fica…?~onde é…?|on és…?|gdzie jest…?|where is…?|wo ist…?|πού είναι…;
-a la izquierda|à gauche|a sinistra|à esquerda|a l'esquerra|w lewo~na lewo~po lewej|on the left~to the left|links~nach links|αριστερά~στα αριστερά
-a la derecha|à droite|a destra|à direita|a la dreta|w prawo~na prawo~po prawej|on the right~to the right|rechts~nach rechts|δεξιά~στα δεξιά
-todo recto|tout droit|dritto~sempre dritto|sempre em frente~em frente|tot recte|prosto|straight ahead~straight on|geradeaus|ευθεία~πάντα ευθεία
-cerca|près~près d'ici|vicino|perto|a prop|blisko|near~close|nah~in der Nähe|κοντά
-lejos|loin|lontano|longe|lluny|daleko|far|weit|μακριά
-el norte|le nord|il nord|o norte|el nord|północ|north~the north|der Norden~Norden|ο βορράς~βορράς
-el sur|le sud|il sud|o sul|el sud|południe|south~the south|der Süden~Süden|ο νότος~νότος
-el este|l'est|l'est|o este~o leste|l'est|wschód|east~the east|der Osten~Osten|η ανατολή~ανατολή
-el oeste|l'ouest|l'ovest|o oeste|l'oest|zachód|west~the west|der Westen~Westen|η δύση~δύση
+¿dónde está…?|où est…?|dov'è…?~dove è…?|onde fica…?~onde é…?|on és…?|gdzie jest…?|where is…?|wo ist…?|πού είναι…;|hvor er …?
+a la izquierda|à gauche|a sinistra|à esquerda|a l'esquerra|w lewo~na lewo~po lewej|on the left~to the left|links~nach links|αριστερά~στα αριστερά|til venstre
+a la derecha|à droite|a destra|à direita|a la dreta|w prawo~na prawo~po prawej|on the right~to the right|rechts~nach rechts|δεξιά~στα δεξιά|til høyre
+todo recto|tout droit|dritto~sempre dritto|sempre em frente~em frente|tot recte|prosto|straight ahead~straight on|geradeaus|ευθεία~πάντα ευθεία|rett fram~rett frem
+cerca|près~près d'ici|vicino|perto|a prop|blisko|near~close|nah~in der Nähe|κοντά|i nærheten
+lejos|loin|lontano|longe|lluny|daleko|far|weit|μακριά|langt unna
+el norte|le nord|il nord|o norte|el nord|północ|north~the north|der Norden~Norden|ο βορράς~βορράς|nord
+el sur|le sud|il sud|o sul|el sud|południe|south~the south|der Süden~Süden|ο νότος~νότος|sør
+el este|l'est|l'est|o este~o leste|l'est|wschód|east~the east|der Osten~Osten|η ανατολή~ανατολή|øst
+el oeste|l'ouest|l'ovest|o oeste|l'oest|zachód|west~the west|der Westen~Westen|η δύση~δύση|vest
 `},
 { id:'preguntar', name:'Preguntar', gender:false,
   lead:'Las palabras interrogativas: qué, quién, dónde, cuándo, cómo, por qué, cuánto y cuál.',
@@ -1435,14 +1447,14 @@ el oeste|l'ouest|l'ovest|o oeste|l'oest|zachód|west~the west|der Westen~Westen|
     el:'Las palabras interrogativas llevan tilde (πού, πότε, πώς) para distinguirlas de las que no preguntan.'
   },
   rows:`
-qué|quoi~que|che cosa~cosa~che|o quê~que|què|co|what|was|τι
-quién|qui|chi|quem|qui|kto|who|wer|ποιος~ποια
-dónde|où|dove|onde|on|gdzie|where|wo|πού
-cuándo|quand|quando|quando|quan|kiedy|when|wann|πότε
-cómo|comment|come|como|com|jak|how|wie|πώς
-por qué|pourquoi|perché|porquê~porque|per què|dlaczego|why|warum|γιατί
-cuánto|combien|quanto|quanto|quant|ile|how much~how many|wie viel~wie viele|πόσο~πόσοι~πόσα
-cuál|quel~quelle|quale|qual|quin~quina|który~która~które|which|welcher~welche~welches|ποιος~ποια~ποιο
+qué|quoi~que|che cosa~cosa~che|o quê~que|què|co|what|was|τι|hva
+quién|qui|chi|quem|qui|kto|who|wer|ποιος~ποια|hvem
+dónde|où|dove|onde|on|gdzie|where|wo|πού|hvor
+cuándo|quand|quando|quando|quan|kiedy|when|wann|πότε|når
+cómo|comment|come|como|com|jak|how|wie|πώς|hvordan
+por qué|pourquoi|perché|porquê~porque|per què|dlaczego|why|warum|γιατί|hvorfor
+cuánto|combien|quanto|quanto|quant|ile|how much~how many|wie viel~wie viele|πόσο~πόσοι~πόσα|hvor mye
+cuál|quel~quelle|quale|qual|quin~quina|który~która~które|which|welcher~welche~welches|ποιος~ποια~ποιο|hvilken
 `}
   ] },
 
@@ -1459,42 +1471,42 @@ cuál|quel~quelle|quale|qual|quin~quina|który~która~które|which|welcher~welch
     el:'Siempre con artículo: η Ελλάδα, το Βέλγιο, οι Κάτω Χώρες. «En España» = «στην Ισπανία».'
   },
   rows:`
-España|l'Espagne|la Spagna|a Espanha|Espanya|Hiszpania|Spain|Spanien|η Ισπανία
-Portugal|le Portugal|il Portogallo|Portugal|Portugal|Portugalia|Portugal|Portugal|η Πορτογαλία
-Francia|la France|la Francia|a França|França|Francja|France|Frankreich|η Γαλλία
-Italia|l'Italie|l'Italia|a Itália|Itàlia|Włochy|Italy|Italien|η Ιταλία
-Alemania|l'Allemagne|la Germania|a Alemanha|Alemanya|Niemcy|Germany|Deutschland|η Γερμανία
-Reino Unido|le Royaume-Uni|il Regno Unito|o Reino Unido|el Regne Unit|Wielka Brytania~Zjednoczone Królestwo|the United Kingdom~the UK|das Vereinigte Königreich|το Ηνωμένο Βασίλειο
-Irlanda|l'Irlande|l'Irlanda|a Irlanda|Irlanda|Irlandia|Ireland|Irland|η Ιρλανδία
-Países Bajos|les Pays-Bas|i Paesi Bassi|os Países Baixos|els Països Baixos|Holandia~Niderlandy|the Netherlands|die Niederlande|οι Κάτω Χώρες~η Ολλανδία
-Bélgica|la Belgique|il Belgio|a Bélgica|Bèlgica|Belgia|Belgium|Belgien|το Βέλγιο
-Suiza|la Suisse|la Svizzera|a Suíça|Suïssa|Szwajcaria|Switzerland|die Schweiz|η Ελβετία
-Austria|l'Autriche|l'Austria|a Áustria|Àustria|Austria|Austria|Österreich|η Αυστρία
-Polonia|la Pologne|la Polonia|a Polónia|Polònia|Polska|Poland|Polen|η Πολωνία
-Grecia|la Grèce|la Grecia|a Grécia|Grècia|Grecja|Greece|Griechenland|η Ελλάδα
-Suecia|la Suède|la Svezia|a Suécia|Suècia|Szwecja|Sweden|Schweden|η Σουηδία
-Noruega|la Norvège|la Norvegia|a Noruega|Noruega|Norwegia|Norway|Norwegen|η Νορβηγία
-Dinamarca|le Danemark|la Danimarca|a Dinamarca|Dinamarca|Dania|Denmark|Dänemark|η Δανία
-Finlandia|la Finlande|la Finlandia|a Finlândia|Finlàndia|Finlandia|Finland|Finnland|η Φινλανδία
-Rusia|la Russie|la Russia|a Rússia|Rússia|Rosja|Russia|Russland|η Ρωσία
-Rumanía|la Roumanie|la Romania|a Roménia|Romania|Rumunia|Romania|Rumänien|η Ρουμανία
-Turquía|la Turquie|la Turchia|a Turquia|Turquia|Turcja|Turkey|die Türkei|η Τουρκία
-Estados Unidos|les États-Unis|gli Stati Uniti|os Estados Unidos|els Estats Units|Stany Zjednoczone|the United States~the USA|die Vereinigten Staaten~die USA|οι Ηνωμένες Πολιτείες~οι ΗΠΑ
-Canadá|le Canada|il Canada|o Canadá|el Canadà|Kanada|Canada|Kanada|ο Καναδάς
-México|le Mexique|il Messico|o México|Mèxic|Meksyk|Mexico|Mexiko|το Μεξικό
-Argentina|l'Argentine|l'Argentina|a Argentina|l'Argentina|Argentyna|Argentina|Argentinien|η Αργεντινή
-Brasil|le Brésil|il Brasile|o Brasil|el Brasil|Brazylia|Brazil|Brasilien|η Βραζιλία
-Chile|le Chili|il Cile|o Chile|Xile|Chile|Chile|Chile|η Χιλή
-Colombia|la Colombie|la Colombia|a Colômbia|Colòmbia|Kolumbia|Colombia|Kolumbien|η Κολομβία
-Perú|le Pérou|il Perù|o Peru|el Perú|Peru|Peru|Peru|το Περού
-Cuba|Cuba|Cuba|Cuba|Cuba|Kuba|Cuba|Kuba|η Κούβα
-China|la Chine|la Cina|a China|la Xina|Chiny|China|China|η Κίνα
-Japón|le Japon|il Giappone|o Japão|el Japó|Japonia|Japan|Japan|η Ιαπωνία
-India|l'Inde|l'India|a Índia|l'Índia|Indie|India|Indien|η Ινδία
-Corea del Sur|la Corée du Sud|la Corea del Sud|a Coreia do Sul|Corea del Sud|Korea Południowa|South Korea|Südkorea|η Νότια Κορέα
-Marruecos|le Maroc|il Marocco|Marrocos|el Marroc|Maroko|Morocco|Marokko|το Μαρόκο
-Egipto|l'Égypte|l'Egitto|o Egito|Egipte|Egipt|Egypt|Ägypten|η Αίγυπτος
-Australia|l'Australie|l'Australia|a Austrália|Austràlia|Australia|Australia|Australien|η Αυστραλία
+España|l'Espagne|la Spagna|a Espanha|Espanya|Hiszpania|Spain|Spanien|η Ισπανία|Spania
+Portugal|le Portugal|il Portogallo|Portugal|Portugal|Portugalia|Portugal|Portugal|η Πορτογαλία|Portugal
+Francia|la France|la Francia|a França|França|Francja|France|Frankreich|η Γαλλία|Frankrike
+Italia|l'Italie|l'Italia|a Itália|Itàlia|Włochy|Italy|Italien|η Ιταλία|Italia
+Alemania|l'Allemagne|la Germania|a Alemanha|Alemanya|Niemcy|Germany|Deutschland|η Γερμανία|Tyskland
+Reino Unido|le Royaume-Uni|il Regno Unito|o Reino Unido|el Regne Unit|Wielka Brytania~Zjednoczone Królestwo|the United Kingdom~the UK|das Vereinigte Königreich|το Ηνωμένο Βασίλειο|Storbritannia
+Irlanda|l'Irlande|l'Irlanda|a Irlanda|Irlanda|Irlandia|Ireland|Irland|η Ιρλανδία|Irland
+Países Bajos|les Pays-Bas|i Paesi Bassi|os Países Baixos|els Països Baixos|Holandia~Niderlandy|the Netherlands|die Niederlande|οι Κάτω Χώρες~η Ολλανδία|Nederland
+Bélgica|la Belgique|il Belgio|a Bélgica|Bèlgica|Belgia|Belgium|Belgien|το Βέλγιο|Belgia
+Suiza|la Suisse|la Svizzera|a Suíça|Suïssa|Szwajcaria|Switzerland|die Schweiz|η Ελβετία|Sveits
+Austria|l'Autriche|l'Austria|a Áustria|Àustria|Austria|Austria|Österreich|η Αυστρία|Østerrike
+Polonia|la Pologne|la Polonia|a Polónia|Polònia|Polska|Poland|Polen|η Πολωνία|Polen
+Grecia|la Grèce|la Grecia|a Grécia|Grècia|Grecja|Greece|Griechenland|η Ελλάδα|Hellas
+Suecia|la Suède|la Svezia|a Suécia|Suècia|Szwecja|Sweden|Schweden|η Σουηδία|Sverige
+Noruega|la Norvège|la Norvegia|a Noruega|Noruega|Norwegia|Norway|Norwegen|η Νορβηγία|Norge
+Dinamarca|le Danemark|la Danimarca|a Dinamarca|Dinamarca|Dania|Denmark|Dänemark|η Δανία|Danmark
+Finlandia|la Finlande|la Finlandia|a Finlândia|Finlàndia|Finlandia|Finland|Finnland|η Φινλανδία|Finland
+Rusia|la Russie|la Russia|a Rússia|Rússia|Rosja|Russia|Russland|η Ρωσία|Russland
+Rumanía|la Roumanie|la Romania|a Roménia|Romania|Rumunia|Romania|Rumänien|η Ρουμανία|Romania
+Turquía|la Turquie|la Turchia|a Turquia|Turquia|Turcja|Turkey|die Türkei|η Τουρκία|Tyrkia
+Estados Unidos|les États-Unis|gli Stati Uniti|os Estados Unidos|els Estats Units|Stany Zjednoczone|the United States~the USA|die Vereinigten Staaten~die USA|οι Ηνωμένες Πολιτείες~οι ΗΠΑ|USA~De forente stater
+Canadá|le Canada|il Canada|o Canadá|el Canadà|Kanada|Canada|Kanada|ο Καναδάς|Canada
+México|le Mexique|il Messico|o México|Mèxic|Meksyk|Mexico|Mexiko|το Μεξικό|Mexico
+Argentina|l'Argentine|l'Argentina|a Argentina|l'Argentina|Argentyna|Argentina|Argentinien|η Αργεντινή|Argentina
+Brasil|le Brésil|il Brasile|o Brasil|el Brasil|Brazylia|Brazil|Brasilien|η Βραζιλία|Brasil
+Chile|le Chili|il Cile|o Chile|Xile|Chile|Chile|Chile|η Χιλή|Chile
+Colombia|la Colombie|la Colombia|a Colômbia|Colòmbia|Kolumbia|Colombia|Kolumbien|η Κολομβία|Colombia
+Perú|le Pérou|il Perù|o Peru|el Perú|Peru|Peru|Peru|το Περού|Peru
+Cuba|Cuba|Cuba|Cuba|Cuba|Kuba|Cuba|Kuba|η Κούβα|Cuba
+China|la Chine|la Cina|a China|la Xina|Chiny|China|China|η Κίνα|Kina
+Japón|le Japon|il Giappone|o Japão|el Japó|Japonia|Japan|Japan|η Ιαπωνία|Japan
+India|l'Inde|l'India|a Índia|l'Índia|Indie|India|Indien|η Ινδία|India
+Corea del Sur|la Corée du Sud|la Corea del Sud|a Coreia do Sul|Corea del Sud|Korea Południowa|South Korea|Südkorea|η Νότια Κορέα|Sør-Korea
+Marruecos|le Maroc|il Marocco|Marrocos|el Marroc|Maroko|Morocco|Marokko|το Μαρόκο|Marokko
+Egipto|l'Égypte|l'Egitto|o Egito|Egipte|Egipt|Egypt|Ägypten|η Αίγυπτος|Egypt
+Australia|l'Australie|l'Australia|a Austrália|Austràlia|Australia|Australia|Australien|η Αυστραλία|Australia
 `},
 
 { id:'gent', name:'Gentilicios', group:'Mundo', gender:true,
@@ -1510,42 +1522,42 @@ Australia|l'Australie|l'Australia|a Austrália|Austràlia|Australia|Australia|Au
     el:'Aquí van los sustantivos de persona. El femenino suele acabar en «-ίδα», «-ή» o «-έζα»: Γαλλίδα, Ιρλανδή, Δανέζα.'
   },
   rows:`
-español/española|espagnol/espagnole|spagnolo/spagnola|espanhol/espanhola|espanyol/espanyola|Hiszpan/Hiszpanka|Spanish|Spanier/Spanierin|Ισπανός/Ισπανίδα
-portugués/portuguesa|portugais/portugaise|portoghese|português/portuguesa|portuguès/portuguesa|Portugalczyk/Portugalka|Portuguese|Portugiese/Portugiesin|Πορτογάλος/Πορτογαλίδα
-francés/francesa|français/française|francese|francês/francesa|francès/francesa|Francuz/Francuzka|French|Franzose/Französin|Γάλλος/Γαλλίδα
-italiano/italiana|italien/italienne|italiano/italiana|italiano/italiana|italià/italiana|Włoch/Włoszka|Italian|Italiener/Italienerin|Ιταλός/Ιταλίδα
-alemán/alemana|allemand/allemande|tedesco/tedesca|alemão/alemã|alemany/alemanya|Niemiec/Niemka|German|Deutscher/Deutsche|Γερμανός/Γερμανίδα
-británico/británica|britannique|britannico/britannica|britânico/britânica|britànic/britànica|Brytyjczyk/Brytyjka|British|Brite/Britin|Βρετανός/Βρετανίδα
-irlandés/irlandesa|irlandais/irlandaise|irlandese|irlandês/irlandesa|irlandès/irlandesa|Irlandczyk/Irlandka|Irish|Ire/Irin|Ιρλανδός/Ιρλανδή
-neerlandés/neerlandesa|néerlandais/néerlandaise|olandese|neerlandês/neerlandesa~holandês/holandesa|neerlandès/neerlandesa~holandès/holandesa|Holender/Holenderka|Dutch|Niederländer/Niederländerin|Ολλανδός/Ολλανδή
-belga|belge|belga|belga|belga|Belg/Belgijka|Belgian|Belgier/Belgierin|Βέλγος/Βελγίδα
-suizo/suiza|suisse|svizzero/svizzera|suíço/suíça|suís/suïssa|Szwajcar/Szwajcarka|Swiss|Schweizer/Schweizerin|Ελβετός/Ελβετίδα
-austriaco/austriaca|autrichien/autrichienne|austriaco/austriaca|austríaco/austríaca|austríac/austríaca|Austriak/Austriaczka|Austrian|Österreicher/Österreicherin|Αυστριακός/Αυστριακή
-polaco/polaca|polonais/polonaise|polacco/polacca|polaco/polaca|polonès/polonesa|Polak/Polka|Polish|Pole/Polin|Πολωνός/Πολωνέζα
-griego/griega|grec/grecque|greco/greca|grego/grega|grec/grega|Grek/Greczynka|Greek|Grieche/Griechin|Έλληνας/Ελληνίδα
-sueco/sueca|suédois/suédoise|svedese|sueco/sueca|suec/sueca|Szwed/Szwedka|Swedish|Schwede/Schwedin|Σουηδός/Σουηδέζα
-noruego/noruega|norvégien/norvégienne|norvegese|norueguês/norueguesa|noruec/noruega|Norweg/Norweżka|Norwegian|Norweger/Norwegerin|Νορβηγός/Νορβηγίδα
-danés/danesa|danois/danoise|danese|dinamarquês/dinamarquesa|danès/danesa|Duńczyk/Dunka|Danish|Däne/Dänin|Δανός/Δανέζα
-finlandés/finlandesa|finlandais/finlandaise|finlandese|finlandês/finlandesa|finlandès/finlandesa|Fin/Finka|Finnish|Finne/Finnin|Φινλανδός/Φινλανδέζα
-ruso/rusa|russe|russo/russa|russo/russa|rus/russa|Rosjanin/Rosjanka|Russian|Russe/Russin|Ρώσος/Ρωσίδα
-rumano/rumana|roumain/roumaine|rumeno/rumena|romeno/romena|romanès/romanesa|Rumun/Rumunka|Romanian|Rumäne/Rumänin|Ρουμάνος/Ρουμάνα
-turco/turca|turc/turque|turco/turca|turco/turca|turc/turca|Turek/Turczynka|Turkish|Türke/Türkin|Τούρκος/Τουρκάλα
-estadounidense|américain/américaine|americano/americana~statunitense|americano/americana~norte-americano/norte-americana|estatunidenc/estatunidenca~nord-americà/nord-americana|Amerykanin/Amerykanka|American|Amerikaner/Amerikanerin|Αμερικανός/Αμερικανίδα
-canadiense|canadien/canadienne|canadese|canadiano/canadiana~canadense|canadenc/canadenca|Kanadyjczyk/Kanadyjka|Canadian|Kanadier/Kanadierin|Καναδός/Καναδή
-mexicano/mexicana|mexicain/mexicaine|messicano/messicana|mexicano/mexicana|mexicà/mexicana|Meksykanin/Meksykanka|Mexican|Mexikaner/Mexikanerin|Μεξικανός/Μεξικανή
-argentino/argentina|argentin/argentine|argentino/argentina|argentino/argentina|argentí/argentina|Argentyńczyk/Argentynka|Argentine~Argentinian|Argentinier/Argentinierin|Αργεντινός/Αργεντινή
-brasileño/brasileña|brésilien/brésilienne|brasiliano/brasiliana|brasileiro/brasileira|brasiler/brasilera|Brazylijczyk/Brazylijka|Brazilian|Brasilianer/Brasilianerin|Βραζιλιάνος/Βραζιλιάνα
-chileno/chilena|chilien/chilienne|cileno/cilena|chileno/chilena|xilè/xilena|Chilijczyk/Chilijka|Chilean|Chilene/Chilenin|Χιλιανός/Χιλιανή
-colombiano/colombiana|colombien/colombienne|colombiano/colombiana|colombiano/colombiana|colombià/colombiana|Kolumbijczyk/Kolumbijka|Colombian|Kolumbianer/Kolumbianerin|Κολομβιανός/Κολομβιανή
-peruano/peruana|péruvien/péruvienne|peruviano/peruviana|peruano/peruana|peruà/peruana|Peruwiańczyk/Peruwianka|Peruvian|Peruaner/Peruanerin|Περουβιανός/Περουβιανή
-cubano/cubana|cubain/cubaine|cubano/cubana|cubano/cubana|cubà/cubana|Kubańczyk/Kubanka|Cuban|Kubaner/Kubanerin|Κουβανός/Κουβανή
-chino/china|chinois/chinoise|cinese|chinês/chinesa|xinès/xinesa|Chińczyk/Chinka|Chinese|Chinese/Chinesin|Κινέζος/Κινέζα
-japonés/japonesa|japonais/japonaise|giapponese|japonês/japonesa|japonès/japonesa|Japończyk/Japonka|Japanese|Japaner/Japanerin|Ιάπωνας/Ιαπωνέζα~Ιάπωνας/Γιαπωνέζα
-indio/india|indien/indienne|indiano/indiana|indiano/indiana|indi/índia|Hindus/Hinduska|Indian|Inder/Inderin|Ινδός/Ινδή
-marroquí|marocain/marocaine|marocchino/marocchina|marroquino/marroquina|marroquí/marroquina|Marokańczyk/Marokanka|Moroccan|Marokkaner/Marokkanerin|Μαροκινός/Μαροκινή
-egipcio/egipcia|égyptien/égyptienne|egiziano/egiziana|egípcio/egípcia|egipci/egípcia|Egipcjanin/Egipcjanka|Egyptian|Ägypter/Ägypterin|Αιγύπτιος/Αιγύπτια
-australiano/australiana|australien/australienne|australiano/australiana|australiano/australiana|australià/australiana|Australijczyk/Australijka|Australian|Australier/Australierin|Αυστραλός/Αυστραλή
-surcoreano/surcoreana|sud-coréen/sud-coréenne|sudcoreano/sudcoreana|sul-coreano/sul-coreana|sud-coreà/sud-coreana|Południowokoreańczyk/Południowokoreanka|South Korean|Südkoreaner/Südkoreanerin|Νοτιοκορεάτης/Νοτιοκορεάτισσα
+español/española|espagnol/espagnole|spagnolo/spagnola|espanhol/espanhola|espanyol/espanyola|Hiszpan/Hiszpanka|Spanish|Spanier/Spanierin|Ισπανός/Ισπανίδα|spansk
+portugués/portuguesa|portugais/portugaise|portoghese|português/portuguesa|portuguès/portuguesa|Portugalczyk/Portugalka|Portuguese|Portugiese/Portugiesin|Πορτογάλος/Πορτογαλίδα|portugisisk
+francés/francesa|français/française|francese|francês/francesa|francès/francesa|Francuz/Francuzka|French|Franzose/Französin|Γάλλος/Γαλλίδα|fransk
+italiano/italiana|italien/italienne|italiano/italiana|italiano/italiana|italià/italiana|Włoch/Włoszka|Italian|Italiener/Italienerin|Ιταλός/Ιταλίδα|italiensk
+alemán/alemana|allemand/allemande|tedesco/tedesca|alemão/alemã|alemany/alemanya|Niemiec/Niemka|German|Deutscher/Deutsche|Γερμανός/Γερμανίδα|tysk
+británico/británica|britannique|britannico/britannica|britânico/britânica|britànic/britànica|Brytyjczyk/Brytyjka|British|Brite/Britin|Βρετανός/Βρετανίδα|britisk
+irlandés/irlandesa|irlandais/irlandaise|irlandese|irlandês/irlandesa|irlandès/irlandesa|Irlandczyk/Irlandka|Irish|Ire/Irin|Ιρλανδός/Ιρλανδή|irsk
+neerlandés/neerlandesa|néerlandais/néerlandaise|olandese|neerlandês/neerlandesa~holandês/holandesa|neerlandès/neerlandesa~holandès/holandesa|Holender/Holenderka|Dutch|Niederländer/Niederländerin|Ολλανδός/Ολλανδή|nederlandsk
+belga|belge|belga|belga|belga|Belg/Belgijka|Belgian|Belgier/Belgierin|Βέλγος/Βελγίδα|belgisk
+suizo/suiza|suisse|svizzero/svizzera|suíço/suíça|suís/suïssa|Szwajcar/Szwajcarka|Swiss|Schweizer/Schweizerin|Ελβετός/Ελβετίδα|sveitsisk
+austriaco/austriaca|autrichien/autrichienne|austriaco/austriaca|austríaco/austríaca|austríac/austríaca|Austriak/Austriaczka|Austrian|Österreicher/Österreicherin|Αυστριακός/Αυστριακή|østerriksk
+polaco/polaca|polonais/polonaise|polacco/polacca|polaco/polaca|polonès/polonesa|Polak/Polka|Polish|Pole/Polin|Πολωνός/Πολωνέζα|polsk
+griego/griega|grec/grecque|greco/greca|grego/grega|grec/grega|Grek/Greczynka|Greek|Grieche/Griechin|Έλληνας/Ελληνίδα|gresk
+sueco/sueca|suédois/suédoise|svedese|sueco/sueca|suec/sueca|Szwed/Szwedka|Swedish|Schwede/Schwedin|Σουηδός/Σουηδέζα|svensk
+noruego/noruega|norvégien/norvégienne|norvegese|norueguês/norueguesa|noruec/noruega|Norweg/Norweżka|Norwegian|Norweger/Norwegerin|Νορβηγός/Νορβηγίδα|norsk
+danés/danesa|danois/danoise|danese|dinamarquês/dinamarquesa|danès/danesa|Duńczyk/Dunka|Danish|Däne/Dänin|Δανός/Δανέζα|dansk
+finlandés/finlandesa|finlandais/finlandaise|finlandese|finlandês/finlandesa|finlandès/finlandesa|Fin/Finka|Finnish|Finne/Finnin|Φινλανδός/Φινλανδέζα|finsk
+ruso/rusa|russe|russo/russa|russo/russa|rus/russa|Rosjanin/Rosjanka|Russian|Russe/Russin|Ρώσος/Ρωσίδα|russisk
+rumano/rumana|roumain/roumaine|rumeno/rumena|romeno/romena|romanès/romanesa|Rumun/Rumunka|Romanian|Rumäne/Rumänin|Ρουμάνος/Ρουμάνα|rumensk
+turco/turca|turc/turque|turco/turca|turco/turca|turc/turca|Turek/Turczynka|Turkish|Türke/Türkin|Τούρκος/Τουρκάλα|tyrkisk
+estadounidense|américain/américaine|americano/americana~statunitense|americano/americana~norte-americano/norte-americana|estatunidenc/estatunidenca~nord-americà/nord-americana|Amerykanin/Amerykanka|American|Amerikaner/Amerikanerin|Αμερικανός/Αμερικανίδα|amerikansk
+canadiense|canadien/canadienne|canadese|canadiano/canadiana~canadense|canadenc/canadenca|Kanadyjczyk/Kanadyjka|Canadian|Kanadier/Kanadierin|Καναδός/Καναδή|kanadisk
+mexicano/mexicana|mexicain/mexicaine|messicano/messicana|mexicano/mexicana|mexicà/mexicana|Meksykanin/Meksykanka|Mexican|Mexikaner/Mexikanerin|Μεξικανός/Μεξικανή|meksikansk
+argentino/argentina|argentin/argentine|argentino/argentina|argentino/argentina|argentí/argentina|Argentyńczyk/Argentynka|Argentine~Argentinian|Argentinier/Argentinierin|Αργεντινός/Αργεντινή|argentinsk
+brasileño/brasileña|brésilien/brésilienne|brasiliano/brasiliana|brasileiro/brasileira|brasiler/brasilera|Brazylijczyk/Brazylijka|Brazilian|Brasilianer/Brasilianerin|Βραζιλιάνος/Βραζιλιάνα|brasiliansk
+chileno/chilena|chilien/chilienne|cileno/cilena|chileno/chilena|xilè/xilena|Chilijczyk/Chilijka|Chilean|Chilene/Chilenin|Χιλιανός/Χιλιανή|chilensk
+colombiano/colombiana|colombien/colombienne|colombiano/colombiana|colombiano/colombiana|colombià/colombiana|Kolumbijczyk/Kolumbijka|Colombian|Kolumbianer/Kolumbianerin|Κολομβιανός/Κολομβιανή|colombiansk
+peruano/peruana|péruvien/péruvienne|peruviano/peruviana|peruano/peruana|peruà/peruana|Peruwiańczyk/Peruwianka|Peruvian|Peruaner/Peruanerin|Περουβιανός/Περουβιανή|peruansk
+cubano/cubana|cubain/cubaine|cubano/cubana|cubano/cubana|cubà/cubana|Kubańczyk/Kubanka|Cuban|Kubaner/Kubanerin|Κουβανός/Κουβανή|kubansk
+chino/china|chinois/chinoise|cinese|chinês/chinesa|xinès/xinesa|Chińczyk/Chinka|Chinese|Chinese/Chinesin|Κινέζος/Κινέζα|kinesisk
+japonés/japonesa|japonais/japonaise|giapponese|japonês/japonesa|japonès/japonesa|Japończyk/Japonka|Japanese|Japaner/Japanerin|Ιάπωνας/Ιαπωνέζα~Ιάπωνας/Γιαπωνέζα|japansk
+indio/india|indien/indienne|indiano/indiana|indiano/indiana|indi/índia|Hindus/Hinduska|Indian|Inder/Inderin|Ινδός/Ινδή|indisk
+marroquí|marocain/marocaine|marocchino/marocchina|marroquino/marroquina|marroquí/marroquina|Marokańczyk/Marokanka|Moroccan|Marokkaner/Marokkanerin|Μαροκινός/Μαροκινή|marokkansk
+egipcio/egipcia|égyptien/égyptienne|egiziano/egiziana|egípcio/egípcia|egipci/egípcia|Egipcjanin/Egipcjanka|Egyptian|Ägypter/Ägypterin|Αιγύπτιος/Αιγύπτια|egyptisk
+australiano/australiana|australien/australienne|australiano/australiana|australiano/australiana|australià/australiana|Australijczyk/Australijka|Australian|Australier/Australierin|Αυστραλός/Αυστραλή|australsk
+surcoreano/surcoreana|sud-coréen/sud-coréenne|sudcoreano/sudcoreana|sul-coreano/sul-coreana|sud-coreà/sud-coreana|Południowokoreańczyk/Południowokoreanka|South Korean|Südkoreaner/Südkoreanerin|Νοτιοκορεάτης/Νοτιοκορεάτισσα|sørkoreansk
 `},
 
 { id:'cap', name:'Capitales', group:'Mundo', gender:false,
@@ -1557,42 +1569,42 @@ surcoreano/surcoreana|sud-coréen/sud-coréenne|sudcoreano/sudcoreana|sul-corean
     pl:'Muchas capitales tienen forma propia en polaco: Paryż, Rzym, Londyn, Wiedeń, Moskwa.'
   },
   rows:`
-Madrid · España|Madrid|Madrid|Madrid|Madrid|Madryt|Madrid|Madrid|Μαδρίτη
-Lisboa · Portugal|Lisbonne|Lisbona|Lisboa|Lisboa|Lizbona|Lisbon|Lissabon|Λισαβόνα
-París · Francia|Paris|Parigi|Paris|París|Paryż|Paris|Paris|Παρίσι
-Roma · Italia|Rome|Roma|Roma|Roma|Rzym|Rome|Rom|Ρώμη
-Berlín · Alemania|Berlin|Berlino|Berlim|Berlín|Berlin|Berlin|Berlin|Βερολίνο
-Londres · Reino Unido|Londres|Londra|Londres|Londres|Londyn|London|London|Λονδίνο
-Dublín · Irlanda|Dublin|Dublino|Dublim~Dublin|Dublín|Dublin|Dublin|Dublin|Δουβλίνο
-Ámsterdam · Países Bajos|Amsterdam|Amsterdam|Amesterdão|Amsterdam|Amsterdam|Amsterdam|Amsterdam|Άμστερνταμ
-Bruselas · Bélgica|Bruxelles|Bruxelles|Bruxelas|Brussel·les|Bruksela|Brussels|Brüssel|Βρυξέλλες
-Berna · Suiza|Berne|Berna|Berna|Berna|Berno|Bern|Bern|Βέρνη
-Viena · Austria|Vienne|Vienna|Viena|Viena|Wiedeń|Vienna|Wien|Βιέννη
-Varsovia · Polonia|Varsovie|Varsavia|Varsóvia|Varsòvia|Warszawa|Warsaw|Warschau|Βαρσοβία
-Atenas · Grecia|Athènes|Atene|Atenas|Atenes|Ateny|Athens|Athen|Αθήνα
-Estocolmo · Suecia|Stockholm|Stoccolma|Estocolmo|Estocolm|Sztokholm|Stockholm|Stockholm|Στοκχόλμη
-Oslo · Noruega|Oslo|Oslo|Oslo|Oslo|Oslo|Oslo|Oslo|Όσλο
-Copenhague · Dinamarca|Copenhague|Copenaghen|Copenhaga|Copenhaguen|Kopenhaga|Copenhagen|Kopenhagen|Κοπεγχάγη
-Helsinki · Finlandia|Helsinki|Helsinki|Helsínquia|Hèlsinki|Helsinki|Helsinki|Helsinki|Ελσίνκι
-Moscú · Rusia|Moscou|Mosca|Moscovo|Moscou|Moskwa|Moscow|Moskau|Μόσχα
-Bucarest · Rumanía|Bucarest|Bucarest|Bucareste|Bucarest|Bukareszt|Bucharest|Bukarest|Βουκουρέστι
-Ankara · Turquía|Ankara|Ankara|Ancara|Ankara|Ankara|Ankara|Ankara|Άγκυρα
-Washington D. C. · Estados Unidos|Washington|Washington|Washington|Washington|Waszyngton|Washington, D.C.~Washington|Washington, D.C.~Washington|Ουάσινγκτον
-Ottawa · Canadá|Ottawa|Ottawa|Otava|Ottawa|Ottawa|Ottawa|Ottawa|Οττάβα~Οτάβα
-Ciudad de México · México|Mexico|Città del Messico|Cidade do México|Ciutat de Mèxic|Meksyk|Mexico City|Mexiko-Stadt|Πόλη του Μεξικού
-Buenos Aires · Argentina|Buenos Aires|Buenos Aires|Buenos Aires|Buenos Aires|Buenos Aires|Buenos Aires|Buenos Aires|Μπουένος Άιρες
-Brasilia · Brasil|Brasilia|Brasilia|Brasília|Brasília|Brasília|Brasília|Brasília|Μπραζίλια
-Santiago de Chile · Chile|Santiago du Chili|Santiago del Cile|Santiago do Chile|Santiago de Xile|Santiago|Santiago|Santiago de Chile|Σαντιάγο
-Bogotá · Colombia|Bogota|Bogotà|Bogotá|Bogotà|Bogota|Bogotá|Bogotá|Μπογκοτά
-Lima · Perú|Lima|Lima|Lima|Lima|Lima|Lima|Lima|Λίμα
-La Habana · Cuba|La Havane|L'Avana|Havana|L'Havana|Hawana|Havana|Havanna|Αβάνα
-Pekín · China|Pékin|Pechino|Pequim|Pequín|Pekin|Beijing|Peking|Πεκίνο
-Tokio · Japón|Tokyo|Tokyo|Tóquio|Tòquio|Tokio|Tokyo|Tokio|Τόκιο
-Nueva Delhi · India|New Delhi|Nuova Delhi|Nova Deli|Nova Delhi|Nowe Delhi|New Delhi|Neu-Delhi|Νέο Δελχί
-Seúl · Corea del Sur|Séoul|Seul|Seul|Seül|Seul|Seoul|Seoul|Σεούλ
-Rabat · Marruecos|Rabat|Rabat|Rabat|Rabat|Rabat|Rabat|Rabat|Ραμπάτ
-El Cairo · Egipto|Le Caire|Il Cairo|Cairo|el Caire|Kair|Cairo|Kairo|Κάιρο
-Canberra · Australia|Canberra|Canberra|Camberra|Canberra|Canberra|Canberra|Canberra|Καμπέρα
+Madrid · España|Madrid|Madrid|Madrid|Madrid|Madryt|Madrid|Madrid|Μαδρίτη|Madrid
+Lisboa · Portugal|Lisbonne|Lisbona|Lisboa|Lisboa|Lizbona|Lisbon|Lissabon|Λισαβόνα|Lisboa
+París · Francia|Paris|Parigi|Paris|París|Paryż|Paris|Paris|Παρίσι|Paris
+Roma · Italia|Rome|Roma|Roma|Roma|Rzym|Rome|Rom|Ρώμη|Roma
+Berlín · Alemania|Berlin|Berlino|Berlim|Berlín|Berlin|Berlin|Berlin|Βερολίνο|Berlin
+Londres · Reino Unido|Londres|Londra|Londres|Londres|Londyn|London|London|Λονδίνο|London
+Dublín · Irlanda|Dublin|Dublino|Dublim~Dublin|Dublín|Dublin|Dublin|Dublin|Δουβλίνο|Dublin
+Ámsterdam · Países Bajos|Amsterdam|Amsterdam|Amesterdão|Amsterdam|Amsterdam|Amsterdam|Amsterdam|Άμστερνταμ|Amsterdam
+Bruselas · Bélgica|Bruxelles|Bruxelles|Bruxelas|Brussel·les|Bruksela|Brussels|Brüssel|Βρυξέλλες|Brussel
+Berna · Suiza|Berne|Berna|Berna|Berna|Berno|Bern|Bern|Βέρνη|Bern
+Viena · Austria|Vienne|Vienna|Viena|Viena|Wiedeń|Vienna|Wien|Βιέννη|Wien
+Varsovia · Polonia|Varsovie|Varsavia|Varsóvia|Varsòvia|Warszawa|Warsaw|Warschau|Βαρσοβία|Warszawa
+Atenas · Grecia|Athènes|Atene|Atenas|Atenes|Ateny|Athens|Athen|Αθήνα|Athen
+Estocolmo · Suecia|Stockholm|Stoccolma|Estocolmo|Estocolm|Sztokholm|Stockholm|Stockholm|Στοκχόλμη|Stockholm
+Oslo · Noruega|Oslo|Oslo|Oslo|Oslo|Oslo|Oslo|Oslo|Όσλο|Oslo
+Copenhague · Dinamarca|Copenhague|Copenaghen|Copenhaga|Copenhaguen|Kopenhaga|Copenhagen|Kopenhagen|Κοπεγχάγη|København
+Helsinki · Finlandia|Helsinki|Helsinki|Helsínquia|Hèlsinki|Helsinki|Helsinki|Helsinki|Ελσίνκι|Helsinki
+Moscú · Rusia|Moscou|Mosca|Moscovo|Moscou|Moskwa|Moscow|Moskau|Μόσχα|Moskva
+Bucarest · Rumanía|Bucarest|Bucarest|Bucareste|Bucarest|Bukareszt|Bucharest|Bukarest|Βουκουρέστι|București~Bucuresti
+Ankara · Turquía|Ankara|Ankara|Ancara|Ankara|Ankara|Ankara|Ankara|Άγκυρα|Ankara
+Washington D. C. · Estados Unidos|Washington|Washington|Washington|Washington|Waszyngton|Washington, D.C.~Washington|Washington, D.C.~Washington|Ουάσινγκτον|Washington D.C.
+Ottawa · Canadá|Ottawa|Ottawa|Otava|Ottawa|Ottawa|Ottawa|Ottawa|Οττάβα~Οτάβα|Ottawa
+Ciudad de México · México|Mexico|Città del Messico|Cidade do México|Ciutat de Mèxic|Meksyk|Mexico City|Mexiko-Stadt|Πόλη του Μεξικού|Mexico by
+Buenos Aires · Argentina|Buenos Aires|Buenos Aires|Buenos Aires|Buenos Aires|Buenos Aires|Buenos Aires|Buenos Aires|Μπουένος Άιρες|Buenos Aires
+Brasilia · Brasil|Brasilia|Brasilia|Brasília|Brasília|Brasília|Brasília|Brasília|Μπραζίλια|Brasília~Brasilia
+Santiago de Chile · Chile|Santiago du Chili|Santiago del Cile|Santiago do Chile|Santiago de Xile|Santiago|Santiago|Santiago de Chile|Σαντιάγο|Santiago
+Bogotá · Colombia|Bogota|Bogotà|Bogotá|Bogotà|Bogota|Bogotá|Bogotá|Μπογκοτά|Bogotá~Bogota
+Lima · Perú|Lima|Lima|Lima|Lima|Lima|Lima|Lima|Λίμα|Lima
+La Habana · Cuba|La Havane|L'Avana|Havana|L'Havana|Hawana|Havana|Havanna|Αβάνα|Havanna
+Pekín · China|Pékin|Pechino|Pequim|Pequín|Pekin|Beijing|Peking|Πεκίνο|Beijing
+Tokio · Japón|Tokyo|Tokyo|Tóquio|Tòquio|Tokio|Tokyo|Tokio|Τόκιο|Tokyo
+Nueva Delhi · India|New Delhi|Nuova Delhi|Nova Deli|Nova Delhi|Nowe Delhi|New Delhi|Neu-Delhi|Νέο Δελχί|New Delhi
+Seúl · Corea del Sur|Séoul|Seul|Seul|Seül|Seul|Seoul|Seoul|Σεούλ|Seoul
+Rabat · Marruecos|Rabat|Rabat|Rabat|Rabat|Rabat|Rabat|Rabat|Ραμπάτ|Rabat
+El Cairo · Egipto|Le Caire|Il Cairo|Cairo|el Caire|Kair|Cairo|Kairo|Κάιρο|Kairo
+Canberra · Australia|Canberra|Canberra|Camberra|Canberra|Canberra|Canberra|Canberra|Καμπέρα|Canberra
 `},
 
 { id:'div', name:'Divisas', group:'Mundo', gender:false,
@@ -1608,22 +1620,22 @@ Canberra · Australia|Canberra|Canberra|Camberra|Canberra|Canberra|Canberra|Canb
     el:'El adjetivo va delante y concuerda con el género de la moneda: ελβετικό φράγκο, σουηδική κορώνα, τουρκική λίρα.'
   },
   rows:`
-euro · zona euro|euro|euro|euro|euro|euro|euro|Euro|ευρώ
-dólar estadounidense · Estados Unidos|dollar américain|dollaro statunitense~dollaro americano|dólar americano~dólar norte-americano|dòlar estatunidenc~dòlar americà|dolar amerykański|US dollar~American dollar|US-Dollar~amerikanischer Dollar|αμερικανικό δολάριο~δολάριο ΗΠΑ
-libra esterlina · Reino Unido|livre sterling|sterlina|libra esterlina|lliura esterlina|funt szterling|pound sterling~British pound|Pfund Sterling~britisches Pfund|λίρα στερλίνα~βρετανική λίρα
-franco suizo · Suiza|franc suisse|franco svizzero|franco suíço|franc suís|frank szwajcarski|Swiss franc|Schweizer Franken|ελβετικό φράγκο
-yen · Japón|yen|yen|iene|ien|jen|yen|Yen|γιεν
-yuan · China|yuan|yuan|yuan~iuane~renminbi|iuan~yuan|juan|yuan~renminbi|Yuan~Renminbi|γουάν~γιουάν
-rublo · Rusia|rouble|rublo|rublo|ruble|rubel|rouble~ruble|Rubel|ρούβλι
-zloty · Polonia|złoty~zloty|złoty~zloty|zloty~złoty|zloty~złoty|złoty|zloty~złoty|Złoty~Zloty|ζλότι
-corona sueca · Suecia|couronne suédoise|corona svedese|coroa sueca|corona sueca|korona szwedzka|Swedish krona|schwedische Krone|σουηδική κορώνα
-lira turca · Turquía|livre turque|lira turca|lira turca|lira turca|lira turecka|Turkish lira|türkische Lira|τουρκική λίρα
-peso mexicano · México|peso mexicain|peso messicano|peso mexicano|peso mexicà|peso meksykańskie|Mexican peso|mexikanischer Peso|μεξικανικό πέσο
-real brasileño · Brasil|réal brésilien~real brésilien|real brasiliano|real brasileiro|real brasiler|real brazylijski|Brazilian real|brasilianischer Real|βραζιλιάνικο ρεάλ
-rupia india · India|roupie indienne|rupia indiana|rupia indiana|rupia índia|rupia indyjska|Indian rupee|indische Rupie|ινδική ρουπία
-dólar canadiense · Canadá|dollar canadien|dollaro canadese|dólar canadiano|dòlar canadenc|dolar kanadyjski|Canadian dollar|kanadischer Dollar|καναδικό δολάριο
-won surcoreano · Corea del Sur|won sud-coréen|won sudcoreano|won sul-coreano|won sud-coreà|won południowokoreański|South Korean won|südkoreanischer Won|νοτιοκορεατικό γουόν
-dírham marroquí · Marruecos|dirham marocain|dirham marocchino|dirham marroquino|dirham marroquí|dirham marokański|Moroccan dirham|marokkanischer Dirham|μαροκινό ντιρχάμ
+euro · zona euro|euro|euro|euro|euro|euro|euro|Euro|ευρώ|euro
+dólar estadounidense · Estados Unidos|dollar américain|dollaro statunitense~dollaro americano|dólar americano~dólar norte-americano|dòlar estatunidenc~dòlar americà|dolar amerykański|US dollar~American dollar|US-Dollar~amerikanischer Dollar|αμερικανικό δολάριο~δολάριο ΗΠΑ|amerikansk dollar
+libra esterlina · Reino Unido|livre sterling|sterlina|libra esterlina|lliura esterlina|funt szterling|pound sterling~British pound|Pfund Sterling~britisches Pfund|λίρα στερλίνα~βρετανική λίρα|britisk pund
+franco suizo · Suiza|franc suisse|franco svizzero|franco suíço|franc suís|frank szwajcarski|Swiss franc|Schweizer Franken|ελβετικό φράγκο|sveitsisk franc
+yen · Japón|yen|yen|iene|ien|jen|yen|Yen|γιεν|yen
+yuan · China|yuan|yuan|yuan~iuane~renminbi|iuan~yuan|juan|yuan~renminbi|Yuan~Renminbi|γουάν~γιουάν|yuan
+rublo · Rusia|rouble|rublo|rublo|ruble|rubel|rouble~ruble|Rubel|ρούβλι|rubel
+zloty · Polonia|złoty~zloty|złoty~zloty|zloty~złoty|zloty~złoty|złoty|zloty~złoty|Złoty~Zloty|ζλότι|zloty
+corona sueca · Suecia|couronne suédoise|corona svedese|coroa sueca|corona sueca|korona szwedzka|Swedish krona|schwedische Krone|σουηδική κορώνα|svensk krone
+lira turca · Turquía|livre turque|lira turca|lira turca|lira turca|lira turecka|Turkish lira|türkische Lira|τουρκική λίρα|tyrkisk lira
+peso mexicano · México|peso mexicain|peso messicano|peso mexicano|peso mexicà|peso meksykańskie|Mexican peso|mexikanischer Peso|μεξικανικό πέσο|meksikansk peso
+real brasileño · Brasil|réal brésilien~real brésilien|real brasiliano|real brasileiro|real brasiler|real brazylijski|Brazilian real|brasilianischer Real|βραζιλιάνικο ρεάλ|brasiliansk real
+rupia india · India|roupie indienne|rupia indiana|rupia indiana|rupia índia|rupia indyjska|Indian rupee|indische Rupie|ινδική ρουπία|indisk rupi
+dólar canadiense · Canadá|dollar canadien|dollaro canadese|dólar canadiano|dòlar canadenc|dolar kanadyjski|Canadian dollar|kanadischer Dollar|καναδικό δολάριο|kanadisk dollar
+won surcoreano · Corea del Sur|won sud-coréen|won sudcoreano|won sul-coreano|won sud-coreà|won południowokoreański|South Korean won|südkoreanischer Won|νοτιοκορεατικό γουόν|sørkoreansk won
+dírham marroquí · Marruecos|dirham marocain|dirham marocchino|dirham marroquino|dirham marroquí|dirham marokański|Moroccan dirham|marokkanischer Dirham|μαροκινό ντιρχάμ|marokkansk dirham
 `},
 
 { id:'lang', name:'Idiomas', group:'Mundo', gender:false,
@@ -1639,23 +1651,25 @@ dírham marroquí · Marruecos|dirham marocain|dirham marocchino|dirham marroqui
     el:'Se usa el plural neutro, en minúscula: τα ελληνικά, τα ισπανικά. «Μιλάω ισπανικά» = hablo español.'
   },
   rows:`
-español|espagnol|spagnolo|espanhol|espanyol~castellà|hiszpański|Spanish|Spanisch|ισπανικά
-francés|français|francese|francês|francès|francuski|French|Französisch|γαλλικά
-italiano|italien|italiano|italiano|italià|włoski|Italian|Italienisch|ιταλικά
-portugués|portugais|portoghese|português|portuguès|portugalski|Portuguese|Portugiesisch|πορτογαλικά
-catalán|catalan|catalano|catalão|català|kataloński|Catalan|Katalanisch|καταλανικά
-polaco|polonais|polacco|polaco|polonès|polski|Polish|Polnisch|πολωνικά
-inglés|anglais|inglese|inglês|anglès|angielski|English|Englisch|αγγλικά
-alemán|allemand|tedesco|alemão|alemany|niemiecki|German|Deutsch|γερμανικά
-griego|grec|greco|grego|grec|grecki|Greek|Griechisch|ελληνικά
-ruso|russe|russo|russo|rus|rosyjski|Russian|Russisch|ρωσικά
-chino|chinois|cinese|chinês|xinès|chiński|Chinese|Chinesisch|κινεζικά
-árabe|arabe|arabo|árabe|àrab|arabski|Arabic|Arabisch|αραβικά
-japonés|japonais|giapponese|japonês|japonès|japoński|Japanese|Japanisch|ιαπωνικά
+español|espagnol|spagnolo|espanhol|espanyol~castellà|hiszpański|Spanish|Spanisch|ισπανικά|spansk
+francés|français|francese|francês|francès|francuski|French|Französisch|γαλλικά|fransk
+italiano|italien|italiano|italiano|italià|włoski|Italian|Italienisch|ιταλικά|italiensk
+portugués|portugais|portoghese|português|portuguès|portugalski|Portuguese|Portugiesisch|πορτογαλικά|portugisisk
+catalán|catalan|catalano|catalão|català|kataloński|Catalan|Katalanisch|καταλανικά|katalansk
+polaco|polonais|polacco|polaco|polonès|polski|Polish|Polnisch|πολωνικά|polsk
+inglés|anglais|inglese|inglês|anglès|angielski|English|Englisch|αγγλικά|engelsk
+alemán|allemand|tedesco|alemão|alemany|niemiecki|German|Deutsch|γερμανικά|tysk
+griego|grec|greco|grego|grec|grecki|Greek|Griechisch|ελληνικά|gresk
+ruso|russe|russo|russo|rus|rosyjski|Russian|Russisch|ρωσικά|russisk
+chino|chinois|cinese|chinês|xinès|chiński|Chinese|Chinesisch|κινεζικά|kinesisk
+árabe|arabe|arabo|árabe|àrab|arabski|Arabic|Arabisch|αραβικά|arabisk
+japonés|japonais|giapponese|japonês|japonès|japoński|Japanese|Japanisch|ιαπωνικά|japansk
 `}
 ];
 
 const FLAGS = {
+  no:'<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ba0c2f"/><path d="M10 0v20M0 10h30" stroke="#fff" stroke-width="5"/><path d="M10 0v20M0 10h30" stroke="#00205b" stroke-width="2.5"/></svg>',
+  aw:'<img class="flag" alt="" src="../Vocabulando/logo/aweruk.png">',
   en:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#012169"/><path d="M0 0 60 40M60 0 0 40" stroke="#fff" stroke-width="9"/><path d="M0 0 60 40M60 0 0 40" stroke="#C8102E" stroke-width="4"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="14"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg>',
   fr:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#fff"/><rect width="20" height="40" fill="#0055A4"/><rect x="40" width="20" height="40" fill="#EF4135"/></svg>',
   it:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#fff"/><rect width="20" height="40" fill="#008C45"/><rect x="40" width="20" height="40" fill="#CD212A"/></svg>',
@@ -1692,10 +1706,10 @@ function buildData(){   /* un tema tiene una sola tabla (rows) o varias partes (
     secs.forEach(s => {
       s.items = s.rows.trim().split('\n').map(x => x.trim()).filter(Boolean).map((line, i) => {
         const f = line.split('|');
-        if(f.length !== 9) throw new Error('Fila mal formada en «' + t.id + '» (' + f.length + ' campos): ' + line);
+        if(f.length !== DATA_COLUMNS.length + 1) throw new Error('Fila mal formada en «' + t.id + '» (' + f.length + ' campos): ' + line);
         const parts = f[0].split(' · '), g = !!s.gender;
         const it = { id: t.id + ':' + s.id + ':' + i, topic: t, sec: t.sections ? s : null, gender: g, es: parseCell(parts[0], g), sub: parts[1] || '', cells: {} };
-        LANG_ORDER.forEach((c, k) => { it.cells[c] = parseCell(f[k + 1], g); });
+        DATA_COLUMNS.forEach((c, k) => { it.cells[c] = parseCell(f[k + 1], g); });
         return it;
       });
       s.items.forEach(it => t.items.push(it));
@@ -2062,10 +2076,10 @@ function renderTestResult(){
 /* ---------- pantalla de bienvenida, pestañas y temas ---------- */
 function buildWelcome(){
   const box = $('choices'); box.innerHTML = '';
-  LANG_ORDER.forEach(code => {
-    const lg = LANGS[code], b = el('button', 'choice');
+  SuiteLanguages.order(PICKER_ORDER).forEach(code => {
+    const lg = SuiteLanguages.get(code) || (code === 'aw' ? AW_LANGUAGE : LANGS[code]), b = el('button', 'choice');
     b.dataset.lang = code;
-    b.innerHTML = FLAGS[code] + '<span class="cname">' + esc(lg.name) + '</span><span class="cnative">' + esc(lg.native) + '</span>' + progStarsHtml(code);
+    b.innerHTML = FLAGS[code] + '<span class="cname">' + esc(lg.name) + '</span><span class="cnative">' + esc(lg.native) + '</span>' + ((code === 'aw' || SuiteLanguages.get(code)) ? '' : progStarsHtml(code));
     b.onclick = () => chooseLang(code);
     box.appendChild(b);
   });
@@ -2119,6 +2133,32 @@ function syncLangHash(code){
   try{ history.replaceState(null, '', code ? '#' + code : location.pathname + location.search); }catch(e){}
 }
 function chooseLang(code){
+  const personal = SuiteLanguages.get(code);
+  if(personal){
+    backToWelcome();
+    $('welcome').hidden = true;
+    vcbSkin(code);
+    document.body.classList.add('personal-study');
+    $('eyebrow').textContent = personal.name;
+    document.title = 'Mundario · ' + personal.name;
+    syncLangHash(code);
+    $('personalStudy').dataset.code = code;
+    openPersonalLesson('Mundario', personal, $('personalStudy'));
+    return;
+  }
+  closePersonalStudy();
+  if(code === 'aw'){
+    backToWelcome();
+    $('welcome').hidden = true;
+    vcbSkin('aw');
+    document.body.classList.add('aw-study');
+    $('eyebrow').textContent = 'Aweruk';
+    document.title = 'Mundario · Aweruk';
+    syncLangHash('aw');
+    AwerukLesson.open('Mundario');
+    return;
+  }
+  AwerukLesson.close();
   state.lang = code; state.q = null; state.test = null; state.mode = 'type'; state.tally = { ok:0, bad:0 };
   if(!state.topic[code]) state.topic[code] = TOPICS[0].id;
   $('welcome').hidden = true;
@@ -2130,7 +2170,14 @@ function chooseLang(code){
   syncLangHash(code);
   window.scrollTo({ top:0 });
 }
+function closePersonalStudy(){
+  const panel = $('personalStudy');
+  panel.hidden = true; panel.replaceChildren(); delete panel.dataset.code;
+  document.body.classList.remove('personal-study');
+}
 function backToWelcome(){
+  closePersonalStudy();
+  AwerukLesson.close();
   state.lang = null; state.q = null; state.test = null; state.active = null;
   $('welcome').hidden = false;
   $('app').hidden = true;
@@ -2147,11 +2194,11 @@ $('brandBtn').onclick = backToWelcome;
 function buildLangMenu(){
   const m = $('langMenu'); if(!m) return;
   m.innerHTML = '';
-  LANG_ORDER.forEach(code => {
-    const lg = LANGS[code];
+  SuiteLanguages.order(PICKER_ORDER).forEach(code => {
+    const lg = SuiteLanguages.get(code) || (code === 'aw' ? AW_LANGUAGE : LANGS[code]);
     const b = el('button', 'langopt', FLAGS[code] + '<span>' + esc(lg.name) + '</span><span class="lnat">' + esc(lg.native) + '</span>');
     b.type = 'button'; b.dataset.lang = code;
-    b.setAttribute('role', 'option'); b.setAttribute('aria-selected', code === state.lang ? 'true' : 'false');
+    b.setAttribute('role', 'option'); b.setAttribute('aria-selected', (code === state.lang || ($('personalStudy').dataset.code === code) || (code === 'aw' && !document.getElementById('awStudy').hidden)) ? 'true' : 'false');
     m.appendChild(b);
   });
 }
@@ -2192,7 +2239,7 @@ function infoHtml(){
   const nFichas = TOPICS.reduce((n, t) => n + t.items.length, 0);
   return '<div class="modal-top"><h2 class="modal-title" id="infoTitle">Cómo funciona Mundario</h2><button type="button" class="modal-x" id="infoClose" aria-label="Cerrar">×</button></div>' +
     '<div class="info-body">' +
-    '<p>Mundario reúne lo que hay que saber en cada idioma y no es del todo gramática, ni vocabulario, ni conjugación: números (cardinales, ordinales y cantidades), hora, calendario (con años y fechas), colores, frases útiles, países, gentilicios, capitales, divisas e idiomas. Son ' + TOPICS.length + ' temas y ' + nFichas + ' fichas, en 8 idiomas: francés, italiano, portugués, catalán, polaco, inglés, alemán y griego. Con el chip del idioma (arriba) cambias de idioma sin pasar por la pantalla de inicio, y con el nombre «Mundario» vuelves a ella.' + (sib ? ' El botón con el logo (junto al del tema) te lleva a Vocabulando, Conjugario o Declinario, en el mismo idioma.' : '') + '</p>' +
+    '<p>Mundario reúne lo que hay que saber en cada idioma y no es del todo gramática, ni vocabulario, ni conjugación: números (cardinales, ordinales y cantidades), hora, calendario (con años y fechas), colores, frases útiles, países, gentilicios, capitales, divisas e idiomas. Son ' + TOPICS.length + ' temas y ' + nFichas + ' fichas, en 10 idiomas: francés, italiano, portugués, catalán, polaco, inglés, alemán, griego, noruego y aweruk. Con el chip del idioma (arriba) cambias de idioma sin pasar por la pantalla de inicio, y con el nombre «Mundario» vuelves a ella.' + (sib ? ' El botón con el logo (junto al del tema) te lleva a Vocabulando, Conjugario o Declinario, en el mismo idioma.' : '') + '</p>' +
     '<h3>Aprender</h3>' +
     '<p>Cada tema tiene su tabla (español a la izquierda, el idioma a la derecha) y, encima, un aviso con lo que más confunde en ese idioma. El botón del altavoz lee la forma en voz alta (hace falta una voz instalada en tu dispositivo). «Tapar las respuestas» oculta la columna del idioma: pulsa una fila para ver su respuesta y comprueba de cabeza.</p>' +
     '<h3>Practicar</h3><ul>' +
@@ -2307,13 +2354,24 @@ $('tabPractice').onclick = () => setTab('practice');
 buildData();
 (function(){ const bad = validateData(); if(bad.length){ try{ console.error('Mundario · datos con problemas:\n' + bad.join('\n')); }catch(e){} } window.__dataProblems = bad; })();
 progLoad();
+function registerPersonalFlags(){
+  SuiteLanguages.all().forEach(l => { FLAGS[l.code] = SuiteLanguages.flag(l); });
+}
+registerPersonalFlags();
+SuiteLanguages.mount($('choices'), $('choices'), {flag: c => FLAGS[c]});
+window.addEventListener('suite-languages', () => {
+  registerPersonalFlags(); buildWelcome(); buildLangMenu();
+  const code = location.hash.slice(1);
+  if (code && $('welcome').hidden && !SuiteLanguages.shown(code)) { backToWelcome(); return; }   /* la lengua abierta se ha quitado de la suite */
+  if (!$('welcome').hidden && SuiteLanguages.get(code)) chooseLang(code);
+});
 buildWelcome();
 window.__booted = true;   /* arranque completo: ver el aviso de errores del <head> */
 /* abierto desde otra web con #xx (p. ej. #pt): entra directamente en ese idioma */
 (function(){
   function fromHash(){
     var c = location.hash.replace(/^#/, '');
-    if(c && Object.prototype.hasOwnProperty.call(LANGS, c) && state.lang !== c) chooseLang(c);
+    if(SuiteLanguages.shown(c) && (PICKER_ORDER.includes(c) || SuiteLanguages.get(c)) && state.lang !== c) chooseLang(c);
   }
   try{ fromHash(); window.addEventListener('hashchange', function(){ try{ fromHash(); }catch(e){} }); }catch(e){}
 })();

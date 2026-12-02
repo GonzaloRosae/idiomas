@@ -123,9 +123,9 @@ body{
 .hero{text-align:center;padding:38px 26px 32px;margin-top:14px}
 .hero .big{font-family:var(--display);font-weight:600;font-size:38px;line-height:1.15;margin:0 0 28px}
 .hero .lead{margin:0 auto 26px;text-align:center}
-/* columnas fijas (nunca auto-fit): con 8 idiomas siempre reparte 4+4, 2+2+2+2 o 1 por fila,
+/* columnas fijas (nunca auto-fit): con 10 idiomas siempre reparte 4+4, 2+2+2+2 o 1 por fila,
    jamás una última fila coja */
-.choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;max-width:960px;margin:0 auto}
+.choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-width:960px;margin:0 auto}
 .choice{
   background:var(--paper);border:var(--bd);border-radius:var(--r-card);box-shadow:var(--sh);
   padding:20px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:4px;
@@ -827,6 +827,12 @@ body.vcb footer{font-family:var(--mono);font-size:11px;letter-spacing:.04em;colo
   *{transition:none!important;animation:none!important}
 }
 </style>
+<style>body.aw-study .themewrap .tabs { display:none }</style>
+<script src="../Vocabulando/aweruk.js"></script>
+<script src="../Vocabulando/aweruk-lesson.js"></script>
+<link rel="stylesheet" href="../Vocabulando/suite-languages.css">
+<script src="../Vocabulando/suite-languages.js"></script>
+<script src="../Vocabulando/suite-lesson.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -998,6 +1004,8 @@ body.vcb footer{font-family:var(--mono);font-size:11px;letter-spacing:.04em;colo
     </div>
   </div>
   <!-- aplicación -->
+  <section class="card main" id="personalStudy" hidden></section>
+  <section class="card main" id="awStudy" hidden></section>
   <div id="app" hidden>
     <div class="tabs" role="tablist" aria-label="Secciones">
       <button class="tab" id="tabTheory" role="tab" aria-selected="true">Teoría</button>
@@ -1037,7 +1045,7 @@ const ICO = {
 /* =========================================================
    VOZ · Web Speech API
    ========================================================= */
-const TTS_LANG = {fr:'fr-FR', it:'it-IT', pt:'pt-PT', ca:'ca-ES', pl:'pl-PL', en:'en-GB', de:'de-DE', el:'el-GR'};
+const TTS_LANG = {fr:'fr-FR', it:'it-IT', pt:'pt-PT', ca:'ca-ES', pl:'pl-PL', en:'en-GB', de:'de-DE', no:'nb-NO', el:'el-GR'};
 let VOICES_CACHE = [];
 let TTS_OK = false;
 try{ TTS_OK = !!window.speechSynthesis; }catch(e){}   /* en algunos visores restringidos incluso leer la propiedad puede fallar */
@@ -1055,7 +1063,7 @@ if(TTS_OK){
    solo se acepta donde la región por defecto es europea. */
 const VOICE_EU = {
   fr:['fr-FR','fr-BE','fr-CH','fr-LU','fr-MC','fr'], it:['it-IT','it-CH','it-SM','it'], pt:['pt-PT'], ca:['ca-ES','ca-AD','ca-FR','ca-IT','ca'],
-  pl:['pl-PL','pl'], en:['en-GB','en-IE','en-scotland'], de:['de-DE','de-AT','de-CH','de-LI','de'], el:['el-GR','el-CY','el']
+  pl:['pl-PL','pl'], en:['en-GB','en-IE','en-scotland'], de:['de-DE','de-AT','de-CH','de-LI','de'], no:['nb-NO','nb','no-NO','no'], el:['el-GR','el-CY','el']
 };
 const VOICE_ANY_KEY = 'idiomas:anyVoice';
 function anyVoiceOk(){ try{ return localStorage.getItem(VOICE_ANY_KEY) === '1'; }catch(e){ return false; } }
@@ -4003,7 +4011,29 @@ EL_TENSES.push(
 /* =========================================================
    7. REGISTRO DE IDIOMAS
    ========================================================= */
+/* Noruego (bokmål). El presente es el mismo para todas las personas. */
+const NO_PRON = ['jeg', 'du', 'hun', 'vi', 'dere', 'de'];
+const NO_COMP = { lese:'en bok', skrive:'et brev', lære:'norsk', spille:'piano', jobbe:'på skolen', bo:'i Oslo' };
+const NO_IRR = [
+  {inf:'være', pres:'er', comp:'hjemme'}, {inf:'ha', pres:'har', comp:'tid'},
+  {inf:'vite', pres:'vet', comp:'svaret'}, {inf:'gjøre', pres:'gjør', comp:'lekser'},
+  {inf:'si', pres:'sier', comp:'hei'}, {inf:'spørre', pres:'spør', comp:'om veien'}
+];
+const NO_TENSES = [{
+  id:'presens', name:'Presens', code:'PRES', cat:'presente',
+  slots:[{key:'pres', label:'Presente'}], markers:[''], pool:Object.keys(NO_COMP),
+  use:'El presente sirve para hablar tanto de lo que sucede ahora como de lo habitual.',
+  rules:[{t:'Presente regular', e:'infinitivo + r', x:'å lese → jeg leser · vi leser', model:'lese'},
+         {t:'Verbos frecuentes', e:'være → er · vite → vet', x:'Du er hjemme. De vet svaret.', model:'være'}],
+  examples:[{es:'Leo un libro.', tgt:'Jeg leser en bok.'}, {es:'Vivimos en Oslo.', tgt:'Vi bor i Oslo.'}],
+  tips:['El sujeto se expresa aunque la terminación sea la misma para todas las personas.']
+}];
 const LANGS = {
+  no:{
+    code:'NO', name:'Noruego', native:'Norsk bokmål', tenses:NO_TENSES, irr:NO_IRR, pron:NO_PRON,
+    models:['lese','være'], mk:inf => ({inf, comp:NO_COMP[inf], irr:false}),
+    conj:v => v.pres || v.inf + 'r', subj:i => NO_PRON[i], hasReg:inf => Object.prototype.hasOwnProperty.call(NO_COMP, inf)
+  },
   fr:{
     code:'FR', name:'Francés', native:'Français', tenses:FR_TENSES, irr:FR_IRR, pron:FR_PRON,
     models:['parler','finir','vendre'],
@@ -4066,7 +4096,9 @@ const LANGS = {
     si:'Αν', hasReg: inf => inf in EL_REG
   }
 };
-const LANG_ORDER = ['fr','it','pt','ca','pl','en','de','el'];
+const PICKER_ORDER = ['fr','it','pt','no','ca','pl','en','de','aw','el'];
+const LANG_ORDER = PICKER_ORDER.filter(code => code !== 'aw');
+const AW_LANGUAGE = {name:'Aweruk', native:'Aweruk'};
 const L  = () => LANGS[state.lang];
 const NP = () => L().pron.length;   /* personas del idioma activo */
 /* personas que tienen forma en un tiempo (todas, salvo en el imperativo: tú, nosotros, vosotros…) */
@@ -4236,7 +4268,7 @@ function fallosSave(){   /* se llama en cada fallo y en cada acierto de una form
 function fallosCount(){ let n = 0; Object.keys(state.byLang).forEach(c => Object.keys(state.byLang[c].retry).forEach(t => { n += state.byLang[c].retry[t].length; })); return n; }
 function fallosApply(code){   /* pasa lo guardado a la sesión: salen en cuanto toque ese tiempo */
   const saved = fallosSaved[code]; if(!saved) return;
-  const lg = LANGS[code], r = state.byLang[code].retry;
+  const lg = code === 'aw' ? AW_LANGUAGE : LANGS[code], r = state.byLang[code].retry;
   lg.tenses.forEach(t => {
     const items = saved[t.id]; if(!items || !isUnlocked(t)) return;
     const persons = t.persons || lg.pron.map((_, i) => i), valid = new Set(t.pool.concat(lg.irr.map(v => v.inf)));
@@ -11818,6 +11850,8 @@ function renderExamTest(p, t){
    11. NAVEGACIÓN
    ========================================================= */
 const FLAGS = {
+  no:'<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ba0c2f"/><path d="M10 0v20M0 10h30" stroke="#fff" stroke-width="5"/><path d="M10 0v20M0 10h30" stroke="#00205b" stroke-width="2.5"/></svg>',
+  aw:'<img class="flag" alt="" src="../Vocabulando/logo/aweruk.png">',
   en:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#012169"/><path d="M0 0 60 40M60 0 0 40" stroke="#fff" stroke-width="9"/><path d="M0 0 60 40M60 0 0 40" stroke="#C8102E" stroke-width="4"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="14"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg>',
   fr:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#fff"/><rect width="20" height="40" fill="#0055A4"/><rect x="40" width="20" height="40" fill="#EF4135"/></svg>',
   it:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#fff"/><rect width="20" height="40" fill="#008C45"/><rect x="40" width="20" height="40" fill="#CD212A"/></svg>',
@@ -11830,14 +11864,14 @@ const FLAGS = {
 function buildWelcome(){
   const box = $('choices');
   box.innerHTML = '';
-  LANG_ORDER.forEach(code => {
-    const lg = LANGS[code];
+  SuiteLanguages.order(PICKER_ORDER).forEach(code => {
+    const lg = SuiteLanguages.get(code) || (code === 'aw' ? AW_LANGUAGE : LANGS[code]);
     const b = el('button','choice');
     b.dataset.lang = code;
     b.innerHTML = FLAGS[code] +
       '<span class="cname">'+esc(lg.name)+'</span>' +
       '<span class="cnative">'+esc(lg.native)+'</span>' +
-      progStarsHtml(code);
+      ((code === 'aw' || SuiteLanguages.get(code)) ? '' : progStarsHtml(code));
     b.onclick = () => chooseLang(code);
     box.appendChild(b);
   });
@@ -11909,6 +11943,32 @@ function syncLangHash(code){
   try{ history.replaceState(null, '', code ? '#' + code : location.pathname + location.search); }catch(e){}
 }
 function chooseLang(code){
+  const personal = SuiteLanguages.get(code);
+  if(personal){
+    backToWelcome();
+    $('welcome').hidden = true;
+    vcbSkin(code);
+    document.body.classList.add('personal-study');
+    $('eyebrow').textContent = personal.name;
+    document.title = 'Conjugario · ' + personal.name;
+    syncLangHash(code);
+    $('personalStudy').dataset.code = code;
+    openPersonalLesson('Conjugario', personal, $('personalStudy'));
+    return;
+  }
+  closePersonalStudy();
+  if(code === 'aw'){
+    backToWelcome();
+    $('welcome').hidden = true;
+    vcbSkin('aw');
+    document.body.classList.add('aw-study');
+    $('eyebrow').textContent = 'Aweruk';
+    document.title = 'Conjugario · Aweruk';
+    syncLangHash('aw');
+    AwerukLesson.open('Conjugario');
+    return;
+  }
+  AwerukLesson.close();
   clearAdvance();
   state.lang = code;
   state.current = null;
@@ -11925,7 +11985,14 @@ function chooseLang(code){
   syncLangHash(code);
   window.scrollTo({top:0});
 }
+function closePersonalStudy(){
+  const panel = $('personalStudy');
+  panel.hidden = true; panel.replaceChildren(); delete panel.dataset.code;
+  document.body.classList.remove('personal-study');
+}
 function backToWelcome(){
+  closePersonalStudy();
+  AwerukLesson.close();
   clearAdvance();
   state.lang = null; state.current = null;
   exStopAll(state.examSession);
@@ -11940,17 +12007,28 @@ function backToWelcome(){
   buildWelcome();
   window.scrollTo({top:0});
 }
+function registerPersonalFlags(){
+  SuiteLanguages.all().forEach(l => { FLAGS[l.code] = SuiteLanguages.flag(l); });
+}
+registerPersonalFlags();
+SuiteLanguages.mount($('choices'), $('choices'), {flag: c => FLAGS[c]});
+window.addEventListener('suite-languages', () => {
+  registerPersonalFlags(); buildWelcome(); buildLangMenu();
+  const code = location.hash.slice(1);
+  if (code && $('welcome').hidden && !SuiteLanguages.shown(code)) { backToWelcome(); return; }   /* la lengua abierta se ha quitado de la suite */
+  if (!$('welcome').hidden && SuiteLanguages.get(code)) chooseLang(code);
+});
 buildWelcome();
 $('brandBtn').onclick = backToWelcome;
 /* ---- idioma: lista desplegable sobre el propio botón; se elige ahí mismo, sin pasar por la pantalla de inicio ---- */
 function buildLangMenu(){
   const m = $('langMenu'); if(!m) return;
   m.innerHTML = '';
-  LANG_ORDER.forEach(code => {
-    const lg = LANGS[code];
+  SuiteLanguages.order(PICKER_ORDER).forEach(code => {
+    const lg = SuiteLanguages.get(code) || (code === 'aw' ? AW_LANGUAGE : LANGS[code]);
     const b = el('button', 'langopt', FLAGS[code] + '<span>' + esc(lg.name) + '</span><span class="lnat">' + esc(lg.native) + '</span>');
     b.type = 'button'; b.dataset.lang = code;
-    b.setAttribute('role', 'option'); b.setAttribute('aria-selected', code === state.lang ? 'true' : 'false');
+    b.setAttribute('role', 'option'); b.setAttribute('aria-selected', (code === state.lang || ($('personalStudy').dataset.code === code) || (code === 'aw' && !document.getElementById('awStudy').hidden)) ? 'true' : 'false');
     m.appendChild(b);
   });
 }
@@ -11990,7 +12068,7 @@ function infoHtml(){
   const sib = $('appWrap') && !$('appWrap').hidden;
   return '<div class="modal-top"><h2 class="modal-title" id="infoTitle">Cómo funciona Conjugario</h2><button type="button" class="modal-x" id="infoClose" aria-label="Cerrar">×</button></div>' +
     '<div class="info-body">' +
-    '<p>Conjugario es una sala de práctica de conjugación en 8 idiomas: francés, italiano, portugués, catalán, polaco, inglés, alemán y griego. Eliges un idioma y trabajas tiempo verbal a tiempo verbal, con dos pestañas: Teoría y Prácticas. Con el chip del idioma (arriba) cambias de idioma sin pasar por la pantalla de inicio, y con el nombre «Conjugario» vuelves a ella.' + (sib ? ' El botón con el logo (junto al del tema) te lleva a Vocabulando (vocabulario y frases), a Declinario (declinaciones y pronombres) o a Mundario (números, hora, países…), en el mismo idioma.' : '') + '</p>' +
+    '<p>Conjugario es una sala de práctica de conjugación en 10 idiomas: francés, italiano, portugués, catalán, polaco, inglés, alemán, griego, noruego y aweruk. Eliges un idioma y trabajas tiempo verbal a tiempo verbal, con dos pestañas: Teoría y Prácticas. Con el chip del idioma (arriba) cambias de idioma sin pasar por la pantalla de inicio, y con el nombre «Conjugario» vuelves a ella.' + (sib ? ' El botón con el logo (junto al del tema) te lleva a Vocabulando (vocabulario y frases), a Declinario (declinaciones y pronombres) o a Mundario (números, hora, países…), en el mismo idioma.' : '') + '</p>' +
     '<h3>Teoría</h3><ul>' +
     '<li>Cada tiempo tiene su ficha: para qué se usa, cómo se forma (reglas con las terminaciones resaltadas y tablas con verbos modelo), unos trucos y cuatro frases de ejemplo. Los tiempos se eligen en los botones redondeados de debajo de las pestañas.</li>' +
     '<li>En las frases de ejemplo intentas adivinar el verbo; después pulsas el ojo para ver la frase en el idioma y el altavoz para oírla. El audio usa solo voces con acento europeo (portugués de Portugal, inglés británico, francés de Francia…); si tu dispositivo no tiene una, no se reproduce y la app te lo avisa y te explica cómo instalarla.</li>' +
@@ -12104,7 +12182,7 @@ window.__booted = true;   /* arranque completo: ver el aviso de errores del <hea
 (function(){
   function fromHash(){
     var c = location.hash.replace(/^#/, '');
-    if(c && Object.prototype.hasOwnProperty.call(LANGS, c) && state.lang !== c) chooseLang(c);
+    if(SuiteLanguages.shown(c) && (PICKER_ORDER.includes(c) || SuiteLanguages.get(c)) && state.lang !== c) chooseLang(c);
   }
   try{ fromHash(); window.addEventListener('hashchange', function(){ try{ fromHash(); }catch(e){} }); }catch(e){}
 })();

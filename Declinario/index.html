@@ -123,9 +123,9 @@ body{
 .hero{text-align:center;padding:38px 26px 32px;margin-top:14px}
 .hero .big{font-family:var(--display);font-weight:600;font-size:38px;line-height:1.15;margin:0 0 28px}
 .hero .lead{margin:0 auto 26px;text-align:center}
-/* columnas fijas (nunca auto-fit): con 8 idiomas siempre reparte 4+4, 2+2+2+2 o 1 por fila,
+/* columnas fijas (nunca auto-fit): con 10 idiomas siempre reparte 4+4, 2+2+2+2 o 1 por fila,
    jamás una última fila coja */
-.choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;max-width:960px;margin:0 auto}
+.choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-width:960px;margin:0 auto}
 .choice{
   background:var(--paper);border:var(--bd);border-radius:var(--r-card);box-shadow:var(--sh);
   padding:20px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:4px;
@@ -845,6 +845,12 @@ body.vcb footer{font-family:var(--mono);font-size:11px;letter-spacing:.04em;colo
 .sentence .cellwrap{width:min(100%,172px);flex:0 0 auto}   /* sin esto la casilla de la frase reserva el ancho natural de un campo de texto */
 @media (max-width:640px){.sentence .cellwrap{width:min(100%,138px)}}
 </style>
+<style>body.aw-study .themewrap .tabs { display:none }</style>
+<script src="../Vocabulando/aweruk.js"></script>
+<script src="../Vocabulando/aweruk-lesson.js"></script>
+<link rel="stylesheet" href="../Vocabulando/suite-languages.css">
+<script src="../Vocabulando/suite-languages.js"></script>
+<script src="../Vocabulando/suite-lesson.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -1016,6 +1022,8 @@ body.vcb footer{font-family:var(--mono);font-size:11px;letter-spacing:.04em;colo
     </div>
   </div>
   <!-- aplicación -->
+  <section class="card main" id="personalStudy" hidden></section>
+  <section class="card main" id="awStudy" hidden></section>
   <div id="app" hidden>
     <div class="tabs" role="tablist" aria-label="Secciones">
       <button class="tab" id="tabTheory" role="tab" aria-selected="true">Teoría</button>
@@ -1037,7 +1045,9 @@ body.vcb footer{font-family:var(--mono);font-size:11px;letter-spacing:.04em;colo
    Una celda es la forma correcta; «a|b» son alternativas, «(e)» una letra opcional y «—» que no existe.
    ========================================================= */
 const LANGS = {};
-const LANG_ORDER = ['fr','it','pt','ca','pl','en','de','el'];
+const PICKER_ORDER = ['fr','it','pt','no','ca','pl','en','de','aw','el'];
+const LANG_ORDER = PICKER_ORDER.filter(code => code !== 'aw');
+const AW_LANGUAGE = {name:'Aweruk', native:'Aweruk'};
 const keys = a => a.map(s => { const i = s.indexOf(' '); return { k:s.slice(0, i), label:s.slice(i + 1) }; });
 /* G(título, filas, columnas, líneas): cada línea es una fila, con las celdas separadas por « ; » */
 function G(title, rows, cols, lines, o){
@@ -1058,6 +1068,22 @@ function topic(code, id, name, group, kind, use, items, tips, o){
   LANGS[code].topics.push(Object.assign({ id, name, group, kind, use, items, tips:tips || [] }, o || {}));
 }
 
+addLang('no', 'Noruego', 'Norsk bokmål', {
+  pro:{ subj:['{} leser en bok.'], obj:['De ser {}.'] }
+});
+topic('no', 'pers', 'Pronombres personales', 'Pronombres', 'pro',
+  'El pronombre depende de su función. Jeg es el sujeto de «Jeg ser deg» (te veo) y deg es el objeto.',
+  [G('Singular', ['subj Sujeto','obj Objeto'], ['yo Yo','tu Tú','el Él','ella Ella'],
+     ['jeg ; du ; han ; hun', 'meg ; deg ; ham|han ; henne']),
+   G('Plural', ['subj Sujeto','obj Objeto'], ['nos Nosotros','vos Vosotros','ellos Ellos'],
+     ['vi ; dere ; de', 'oss ; dere ; dem'])],
+  ['Tras una preposición se usa la forma de objeto: med meg significa «conmigo».']);
+topic('no', 'sust', 'Sustantivos y artículo', 'Sustantivos', 'none',
+  'El artículo indefinido va delante del sustantivo. El artículo definido se añade al final.',
+  [G('Formas del sustantivo', ['ind Singular indefinido','def Singular definido','plural Plural indefinido','pldef Plural definido'],
+     ['bil Coche','bok Libro','hus Casa'],
+     ['en bil ; ei bok|en bok ; et hus','bilen ; boka|boken ; huset','biler ; bøker ; hus','bilene ; bøkene ; husene'])],
+  ['Bok admite el femenino y el masculino en bokmål.']);
 /* ------------------------------------------------------------------ ALEMÁN */
 addLang('de', 'Alemán', 'Deutsch', {
   np:{
@@ -1969,7 +1995,7 @@ topic('en', 'dem', 'this, that, these, those', 'Determinantes', 'det',
 function validateData(){
   const out = [];
   LANG_ORDER.forEach(code => {
-    const lg = LANGS[code];
+    const lg = code === 'aw' ? AW_LANGUAGE : LANGS[code];
     if(!lg){ out.push('falta el idioma ' + code); return; }
     const ids = new Set();
     lg.topics.forEach(t => {
@@ -2887,6 +2913,8 @@ function renderTestResult(p, t, sess){
    ========================================================= */
 
 const FLAGS = {
+  no:'<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ba0c2f"/><path d="M10 0v20M0 10h30" stroke="#fff" stroke-width="5"/><path d="M10 0v20M0 10h30" stroke="#00205b" stroke-width="2.5"/></svg>',
+  aw:'<img class="flag" alt="" src="../Vocabulando/logo/aweruk.png">',
   en:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#012169"/><path d="M0 0 60 40M60 0 0 40" stroke="#fff" stroke-width="9"/><path d="M0 0 60 40M60 0 0 40" stroke="#C8102E" stroke-width="4"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="14"/><path d="M30 0V40M0 20H60" stroke="#C8102E" stroke-width="8"/></svg>',
   fr:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#fff"/><rect width="20" height="40" fill="#0055A4"/><rect x="40" width="20" height="40" fill="#EF4135"/></svg>',
   it:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#fff"/><rect width="20" height="40" fill="#008C45"/><rect x="40" width="20" height="40" fill="#CD212A"/></svg>',
@@ -2899,14 +2927,14 @@ const FLAGS = {
 function buildWelcome(){
   const box = $('choices');
   box.innerHTML = '';
-  LANG_ORDER.forEach(code => {
-    const lg = LANGS[code];
+  SuiteLanguages.order(PICKER_ORDER).forEach(code => {
+    const lg = SuiteLanguages.get(code) || (code === 'aw' ? AW_LANGUAGE : LANGS[code]);
     const b = el('button','choice');
     b.dataset.lang = code;
     b.innerHTML = FLAGS[code] +
       '<span class="cname">'+esc(lg.name)+'</span>' +
       '<span class="cnative">'+esc(lg.native)+'</span>' +
-      progStarsHtml(code);
+      ((code === 'aw' || SuiteLanguages.get(code)) ? '' : progStarsHtml(code));
     b.onclick = () => chooseLang(code);
     box.appendChild(b);
   });
@@ -2970,6 +2998,32 @@ function syncLangHash(code){
   try{ history.replaceState(null, '', code ? '#' + code : location.pathname + location.search); }catch(e){}
 }
 function chooseLang(code){
+  const personal = SuiteLanguages.get(code);
+  if(personal){
+    backToWelcome();
+    $('welcome').hidden = true;
+    vcbSkin(code);
+    document.body.classList.add('personal-study');
+    $('eyebrow').textContent = personal.name;
+    document.title = 'Declinario · ' + personal.name;
+    syncLangHash(code);
+    $('personalStudy').dataset.code = code;
+    openPersonalLesson('Declinario', personal, $('personalStudy'));
+    return;
+  }
+  closePersonalStudy();
+  if(code === 'aw'){
+    backToWelcome();
+    $('welcome').hidden = true;
+    vcbSkin('aw');
+    document.body.classList.add('aw-study');
+    $('eyebrow').textContent = 'Aweruk';
+    document.title = 'Declinario · Aweruk';
+    syncLangHash('aw');
+    AwerukLesson.open('Declinario');
+    return;
+  }
+  AwerukLesson.close();
   state.lang = code;
   state.current = null;
   state.mode = 'table'; state.testSession = null;
@@ -2982,7 +3036,14 @@ function chooseLang(code){
   syncLangHash(code);
   window.scrollTo({top:0});
 }
+function closePersonalStudy(){
+  const panel = $('personalStudy');
+  panel.hidden = true; panel.replaceChildren(); delete panel.dataset.code;
+  document.body.classList.remove('personal-study');
+}
 function backToWelcome(){
+  closePersonalStudy();
+  AwerukLesson.close();
   state.lang = null; state.current = null; state.testSession = null;
   $('welcome').hidden = false;
   $('app').hidden = true;
@@ -2993,17 +3054,28 @@ function backToWelcome(){
   buildWelcome();
   window.scrollTo({top:0});
 }
+function registerPersonalFlags(){
+  SuiteLanguages.all().forEach(l => { FLAGS[l.code] = SuiteLanguages.flag(l); });
+}
+registerPersonalFlags();
+SuiteLanguages.mount($('choices'), $('choices'), {flag: c => FLAGS[c]});
+window.addEventListener('suite-languages', () => {
+  registerPersonalFlags(); buildWelcome(); buildLangMenu();
+  const code = location.hash.slice(1);
+  if (code && $('welcome').hidden && !SuiteLanguages.shown(code)) { backToWelcome(); return; }   /* la lengua abierta se ha quitado de la suite */
+  if (!$('welcome').hidden && SuiteLanguages.get(code)) chooseLang(code);
+});
 buildWelcome();
 $('brandBtn').onclick = backToWelcome;
 /* ---- idioma: lista desplegable sobre el propio botón; se elige ahí mismo, sin pasar por la pantalla de inicio ---- */
 function buildLangMenu(){
   const m = $('langMenu'); if(!m) return;
   m.innerHTML = '';
-  LANG_ORDER.forEach(code => {
-    const lg = LANGS[code];
+  SuiteLanguages.order(PICKER_ORDER).forEach(code => {
+    const lg = SuiteLanguages.get(code) || (code === 'aw' ? AW_LANGUAGE : LANGS[code]);
     const b = el('button', 'langopt', FLAGS[code] + '<span>' + esc(lg.name) + '</span><span class="lnat">' + esc(lg.native) + '</span>');
     b.type = 'button'; b.dataset.lang = code;
-    b.setAttribute('role', 'option'); b.setAttribute('aria-selected', code === state.lang ? 'true' : 'false');
+    b.setAttribute('role', 'option'); b.setAttribute('aria-selected', (code === state.lang || ($('personalStudy').dataset.code === code) || (code === 'aw' && !document.getElementById('awStudy').hidden)) ? 'true' : 'false');
     m.appendChild(b);
   });
 }
@@ -3044,7 +3116,7 @@ function infoHtml(){
   const nTemas = LANG_ORDER.reduce((n, c) => n + LANGS[c].topics.length, 0);
   return '<div class="modal-top"><h2 class="modal-title" id="infoTitle">Cómo funciona Declinario</h2><button type="button" class="modal-x" id="infoClose" aria-label="Cerrar">×</button></div>' +
     '<div class="info-body">' +
-    '<p>Declinario es una sala de práctica de las declinaciones en 8 idiomas: francés, italiano, portugués, catalán, polaco, inglés, alemán y griego. Eliges un idioma y trabajas tema a tema (' + nTemas + ' en total), con dos pestañas: Teoría y Prácticas. Con el chip del idioma (arriba) cambias de idioma sin pasar por la pantalla de inicio, y con el nombre «Declinario» vuelves a ella.' + (sib ? ' El botón con el logo (junto al del tema) te lleva a Vocabulando (vocabulario y frases), a Conjugario (conjugaciones) o a Mundario (números, hora, países…), en el mismo idioma.' : '') + '</p>' +
+    '<p>Declinario es una sala de práctica de las declinaciones en 10 idiomas: francés, italiano, portugués, catalán, polaco, inglés, alemán, griego, noruego y aweruk. Eliges un idioma y trabajas tema a tema (' + nTemas + ' en total), con dos pestañas: Teoría y Prácticas. Con el chip del idioma (arriba) cambias de idioma sin pasar por la pantalla de inicio, y con el nombre «Declinario» vuelves a ella.' + (sib ? ' El botón con el logo (junto al del tema) te lleva a Vocabulando (vocabulario y frases), a Conjugario (conjugaciones) o a Mundario (números, hora, países…), en el mismo idioma.' : '') + '</p>' +
     '<h3>Qué se declina en cada idioma</h3><ul>' +
     '<li><b>Alemán, polaco y griego</b> tienen casos: aquí encontrarás los artículos, los pronombres, los sustantivos y los adjetivos, con sus tablas completas.</li>' +
     '<li><b>Francés, italiano, portugués, catalán e inglés</b> no declinan los sustantivos, pero sí los pronombres: personales (sujeto, complemento directo, indirecto, tónico y reflexivo), posesivos, demostrativos y relativos. En las lenguas románicas, además, los artículos y sus contracciones (du, au, del, nel, pelo…).</li></ul>' +
@@ -3151,7 +3223,7 @@ window.__booted = true;   /* arranque completo: ver el aviso de errores del <hea
 (function(){
   function fromHash(){
     var c = location.hash.replace(/^#/, '');
-    if(c && Object.prototype.hasOwnProperty.call(LANGS, c) && state.lang !== c) chooseLang(c);
+    if(SuiteLanguages.shown(c) && (PICKER_ORDER.includes(c) || SuiteLanguages.get(c)) && state.lang !== c) chooseLang(c);
   }
   try{ fromHash(); window.addEventListener('hashchange', function(){ try{ fromHash(); }catch(e){} }); }catch(e){}
 })();

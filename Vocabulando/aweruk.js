@@ -35,7 +35,7 @@ window.AwerukStudy = (function () {
     for (const e of project.lex) {
       const word = approved.get(e.id + "\n" + norm(e.form)) || recordedLemma(e, project.studyCitations?.[e.id]);
       if (!word || !e.mean?.trim()) continue;
-      deck.push({ id: e.id, esWord: e.mean.trim(), deWord: word, esSent: (e.exTr || "").trim(),
+      deck.push({ pos: e.pos, id: e.id, esWord: e.mean.trim(), deWord: word, esSent: (e.exTr || "").trim(),
         deSent: (e.ex || "").trim(), createdAt: Number(e.t) || 0 });
     }
     return deck;
@@ -86,6 +86,7 @@ window.AwerukStudy = (function () {
     window.dispatchEvent(new CustomEvent("vocabulando:aw", { detail: { changed } }));
   }
   return {
+    studyCards: () => (deck || []).slice(),
     refresh, status, connected: () => !!read("key"), busy: () => busy,
     profile() {
       const saved = read("profile");
