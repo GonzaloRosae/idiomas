@@ -5607,6 +5607,7 @@
     function storageCode(c) { return c === "aw" ? "aw-" + awProfile : c; }
     var LANG_BY = {}; LANGS.forEach(function (l) { LANG_BY[l.code] = l; });
 
+    function shownLangs() { return LANGS.filter(function (l) { return SuiteLanguages.shown(l.code); }); } // sin las quitadas en «Modificar lenguas»
     function registerLanguages() {
       SuiteLanguages.all().forEach(function (l) {
         if (LANG_BY[l.code]) return;
@@ -6671,7 +6672,7 @@
     function buildPicker() {
       pickTodayFill();
       pickStreakFill();
-      document.getElementById("langGrid").innerHTML = LANGS.map(function (l) {
+      document.getElementById("langGrid").innerHTML = shownLangs().map(function (l) {
         var sm = langSummary(l.code), rows = "";
         if (sm.n) rows += sm.due
           ? '<span class="lc-row is-due"><span class="lc-badge">' + sm.due + "</span>por repasar</span>"
@@ -6688,7 +6689,7 @@
     // ---- selector de idioma desplegable sobre el propio botón del idioma ----
     function buildLangMenu() {
       var m = document.getElementById("langMenu"); if (!m) return;
-      m.innerHTML = LANGS.map(function (l) {
+      m.innerHTML = shownLangs().map(function (l) {
         var cur = l.code === S.lang;
         return '<button type="button" class="lang-opt" role="option" data-lang="' + l.code + '" aria-selected="' + (cur ? "true" : "false") + '">' +
           flag(l.code) + '<span class="lang-name">' + esc(l.name) + '</span><span class="lang-nat">' + esc(l.native) + "</span></button>";
@@ -6739,7 +6740,7 @@
     window.addEventListener("storage", function (ev) { if (ev.key === K_SHARED_THEME && (ev.newValue === "dark" || ev.newValue === "light") && ev.newValue !== S.theme) applyTheme(ev.newValue); });
     // pantalla previa ↔ app, según el fragmento de la URL (#fr, #it… o vacío)
     function route() {
-      var code = location.hash.replace(/^#/, ""), lang = LANG_BY[code] ? code : null;
+      var code = location.hash.replace(/^#/, ""), lang = LANG_BY[code] && SuiteLanguages.shown(code) ? code : null;
       if (lang !== S.lang) {
         var prevLang = S.lang; // de un idioma a otro se queda en la misma pestaña (Mazo, Crear…); desde la pantalla previa se abre Estudiar
         S.lang = lang; S.tab = S.nextTab || (prevLang && lang ? S.tab : "estudiar"); S.nextTab = null; S.editing = null; S.formGender = ""; S.formEsGender = ""; S.suggErr = null; S.formWikt = null; S.sugg = null; S.sents = null; S.suggBusy = false; S.confirmDelete = null; S.expanded = {}; S.xlOpen = {}; S.ipaOpen = {}; S.deckShown = DECK_PAGE; resetDeckView(); S.editFrom = null; S.undo = [];
@@ -8165,7 +8166,7 @@
     function xlIndex() {
       if (xl.map && xl.lang === S.lang && Date.now() - xl.at < 20000) return xl.map;
       var map = Object.create(null);
-      LANGS.forEach(function (l) {
+      shownLangs().forEach(function (l) {
         if (l.code === S.lang || l.code === "aw") return;
         var b = peekBucket(l.code, true); if (!b) return;
         b.deck.forEach(function (e) { xlKeys(e.esWord).forEach(function (k) { (map[k] || (map[k] = [])).push({ code: l.code, e: e }); }); });
@@ -9176,7 +9177,7 @@
       if (S.lang === "aw") return [];
       var have = {};
       xlMatches(e).forEach(function (x) { have[x.code] = 1; });
-      return LANGS.filter(function (l) { return l.code !== "aw" && l.code !== S.lang && !have[l.code]; });
+      return shownLangs().filter(function (l) { return l.code !== "aw" && l.code !== S.lang && !have[l.code]; });
     }
     function impEntry(id) { return id === "card" ? (S.current && (findEntry(S.current.entry.id) || S.current.entry)) : findEntry(id); }
     function impActive() { return S.imp && S.imp.to === S.lang && !S.editing ? S.imp : null; }
@@ -9523,7 +9524,7 @@
     // qué voz se usa en cada idioma: solo con acento europeo (francés de Francia, portugués de Portugal, inglés británico…)
     function voicesHtml() {
       var missing = false;
-      var rows = LANGS.filter(function (l) { return l.code !== "aw"; }).map(function (l) {
+      var rows = shownLangs().filter(function (l) { return l.code !== "aw"; }).map(function (l) {
         var inf = voiceInfo(l.code), cls = inf.v ? (inf.eu ? "ok" : "warn") : "no", txt;
         if (inf.v && inf.eu) txt = '<span class="vn">' + esc(inf.v.name) + "</span> <span class=\"vl\">" + esc(inf.v.lang) + "</span>";
         else if (inf.v) txt = '<span class="vn">' + esc(inf.v.name) + '</span> <span class="vl">' + esc(inf.v.lang) + " · no es europea</span>";
@@ -9560,7 +9561,7 @@
     }
     function hoyPanel() {
       var rows = [], sInfo = streakInfo();
-      LANGS.forEach(function (l) {
+      shownLangs().forEach(function (l) {
         if (S.lang === "aw" && awProfile === "maria" && l.code !== "aw") return;
         var b = peekBucket(l.code, true); if (!b || !b.deck.length) return;
         rows.push({ l: l, p: bucketPlan(b, l.code) });
@@ -9934,9 +9935,15 @@
     });
     registerLanguages();
     var pickerGrid = document.getElementById("langGrid");
-    SuiteLanguages.mount(document.getElementById("pickPill"), pickerGrid);
+    SuiteLanguages.mount(document.getElementById("pickPill"), pickerGrid, { flag: function (c) { return flagBig(c); } });
     window.addEventListener("suite-languages", function () {
-      registerLanguages(); buildPicker(); buildLangMenu();
+      registerLanguages();
+      // una lengua quitada (aquí o en otra pestaña) se olvida en memoria: si se borró su mazo, nada lo vuelve a escribir;
+      // si se conservó, al recuperarla se lee otra vez de su archivo
+      LANGS.forEach(function (l) { if (!SuiteLanguages.shown(l.code) && loaded[l.code]) { delete loaded[l.code]; delete DATA.languages[l.code]; delete F.files[l.code]; delete mirrors[l.code]; } });
+      xl.at = 0;
+      if (S.lang && !SuiteLanguages.shown(S.lang)) { location.hash = ""; route(); }
+      buildPicker(); buildLangMenu();
       if (!S.lang && LANG_BY[location.hash.slice(1)]) route();
     });
     (async function () {
