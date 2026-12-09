@@ -422,6 +422,38 @@ test("Escribir la respuesta · el apóstrofo tipográfico (Mac, iPad o texto peg
   noErrors(q);
 });
 
+test("Escribir la respuesta · Intro con el campo vacío hace exactamente lo mismo que «No lo sé»", async () => {
+  // se compara lo que queda en pantalla y guardado tras cada vía, con valoración automática (la de por defecto) y a mano, en Palabras, Hueco y Dictado
+  const huella = (p) => p.evaluate(() => ({ campo: !!document.querySelector("#typedIn"), correccion: !!document.querySelector(".typed-res"), sugerida: !!document.querySelector(".r.suggested"),
+    notas: document.querySelectorAll("[data-rate]").length, aviso: document.getElementById("toast").textContent.trim(), clasesDeLaTarjeta: (document.querySelector(".karte") || {}).className || "" }));
+  for (const modo of ["word", "cloze", "dict"]) for (const auto of [true, false]) {
+    const prefs = { "vocabulando:type": "1", "vocabulando:autoRate": auto ? "1" : "0", "vocabulando:cloze": "1", "vocabulando:dict": "1" }, visto = {};
+    for (const via of ["Intro", "Intro con solo espacios", "botón «No lo sé»"]) {
+      const p = await open({ speech: ["de-DE"], prefs, seed: { de: frases() } }); await study(p);
+      if (modo !== "word") { await p.click('.seg-btn[data-mode="' + modo + '"]'); await p.waitForSelector("#typedIn"); }
+      await p.focus("#typedIn");
+      if (via === "Intro") await p.keyboard.press("Enter");
+      else if (via === "Intro con solo espacios") { await p.fill("#typedIn", "   "); await p.keyboard.press("Enter"); }
+      else await p.click("#typedSkip");
+      await p.waitForFunction(() => !document.querySelector("#typedIn"), null, { timeout: 4000 }).catch(() => { });
+      await p.waitForTimeout(500);
+      visto[via] = { ...(await huella(p)), notasGuardadas: (await stored(p)).log.map((r) => r[2]) };
+      noErrors(p);
+    }
+    const etiqueta = modo + (auto ? " con valoración automática" : " con valoración a mano");
+    eq(visto["Intro"], visto["botón «No lo sé»"], etiqueta + ": Intro vacío deja lo mismo que el botón");
+    eq(visto["Intro con solo espacios"], visto["botón «No lo sé»"], etiqueta + ": Intro con solo espacios, también");
+    ok(!visto["Intro"].campo && /is-flipped/.test(visto["Intro"].clasesDeLaTarjeta) && !/Escribe tu respuesta/.test(visto["Intro"].aviso), etiqueta + ": la tarjeta se da la vuelta y no sale el aviso de «escribe algo»");
+    eq(visto["Intro"].notasGuardadas, auto ? [1] : [], etiqueta + ": " + (auto ? "se valora sola «Otra vez»" : "no se valora nada hasta que lo hagas tú"));
+  }
+  // un Intro mantenido pulsado (el que acaba de pasar a la tarjeta siguiente) no la salta
+  const q = await open({ prefs: { "vocabulando:type": "1", "vocabulando:autoRate": "1" }, seed: { de: lib() } }); await study(q);
+  await q.keyboard.press("Enter"); await q.waitForFunction(() => !document.querySelector("#typedIn")); await q.waitForTimeout(700);
+  await q.keyboard.down("Enter"); await q.waitForSelector("#typedIn"); await q.keyboard.down("Enter"); await q.keyboard.up("Enter"); await q.waitForTimeout(400);
+  eq([await q.locator("#typedIn").count(), await q.locator(".typed-res").count(), (await stored(q)).log.length], [1, 0, 1], "con Intro mantenido, la tarjeta nueva sigue esperando respuesta y solo hay 1 repaso");
+  noErrors(q);
+});
+
 test("Escribir la respuesta · corrige con tolerancia, sugiere la nota y no confunde las teclas", async () => {
   const p = await open({ prefs: { "vocabulando:type": "1" }, seed: { de: lib() } }); await study(p);
   ok(await p.locator("#typedIn").isVisible() && await p.locator("#show").count() === 0, "con el modo activado hay un campo en vez de «Mostrar respuesta»");
@@ -1184,7 +1216,7 @@ test("Ayuda · explica las novedades y el aviso de iPad", async () => {
   ok((await txt(p.locator(".databar:visible").first())).includes("Añadir a pantalla de inicio"), "sin carpeta (iPad/Safari) el aviso recomienda añadir la web a la pantalla de inicio");
   await p.locator(".js-info:visible").first().click(); await p.waitForSelector(".info-body");
   const t = await txt(p.locator(".info-body"));
-  for (const k of ["Palabras y frases nuevas por día", "Z para deshacer", "Pronunciación", "las 4:00", "En Safari (Mac, iPad) y en el móvil", "Añadir al Dock", "importar listas"]) ok(t.includes(k), "la ayuda menciona «" + k + "»");
+  for (const k of ["Palabras y frases nuevas por día", "Z para deshacer", "Pronunciación", "las 4:00", "Intro equivale a «No lo sé»", "En Safari (Mac, iPad) y en el móvil", "Añadir al Dock", "importar listas"]) ok(t.includes(k), "la ayuda menciona «" + k + "»");
   noErrors(p);
 });
 
