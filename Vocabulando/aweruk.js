@@ -28,7 +28,8 @@ window.AwerukStudy = (function () {
     const approved = new Map();
     for (const p of project.collab.events) {
       if (p.type === "propose" && typeof lemmas[p.id] === "string" && lemmas[p.id].trim()) {
-        approved.set(p.entry + "\n" + norm(p.form), lemmas[p.id].trim());
+        const form = project.collab.spellings?.[p.id]?.form ?? p.form;
+        approved.set(p.entry + "\n" + norm(form), lemmas[p.id].trim());
       }
     }
     const deck = [];
