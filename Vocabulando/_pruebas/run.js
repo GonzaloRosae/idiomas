@@ -6,7 +6,7 @@ const http = require("http"), fs = require("fs"), path = require("path");
 const G = require("./gen.js");
 
 const ROOT = process.env.VOC_ROOT ? path.resolve(process.env.VOC_ROOT) : path.join(__dirname, ".."); // VOC_ROOT: probar otra copia de la carpeta Vocabulando
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript", ".webmanifest": "application/manifest+json", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
 let server, PORT = 0, BASE = "", browser;
 
 function startServer() {
@@ -1676,6 +1676,284 @@ test("IPA · en Estudiar el botón aparece cuando ya ves la palabra del idioma (
   noErrors(p);
 });
 
+
+// =====================================================================================================================
+// MODIFICAR LENGUAS (pie de la pantalla de idiomas): quitar y recuperar lenguas en toda la suite, borrar su mazo y añadir lenguas propias
+// =====================================================================================================================
+const LENGUAS = ["ca", "de", "el", "en", "fr", "it", "no", "pl", "pt", "aw"].sort();   // las 10 de serie (la prueba compara ordenadas)
+const lenguas = (p) => p.locator("#langGrid .lang-card").evaluateAll((l) => l.map((a) => a.getAttribute("href").slice(1)).sort());
+const gestion = (p) => p.locator("dialog.suite-manage"), asistente = (p) => p.locator("dialog.suite-remove");
+const abrirGestion = async (p) => { await p.getByRole("button", { name: "Modificar lenguas" }).click(); await p.waitForSelector("dialog.suite-manage[open]"); };
+const cerrarGestion = async (p) => { await gestion(p).locator("[data-close]").click(); await p.waitForFunction(() => !document.querySelector("dialog.suite-manage").open); };
+const guardada = (p, k) => p.evaluate((k) => localStorage.getItem(k), k);
+// del botón «Eliminar…» de una lengua al paso 2 del asistente (qué hacer con su mazo), con el asistente ya visible
+const alPaso2 = async (p, code) => { await gestion(p).locator('[data-remove="' + code + '"]').click(); await asistente(p).locator("[data-next]").click(); };
+
+test("Modificar lenguas · quitar una lengua la oculta en todo Vocabulando, su mazo se conserva y recuperarla lo devuelve tal cual", async () => {
+  const p = await open({ now: [2026, 3, 5, 12, 0, 0], seed: { fr: G.deck("fr", 3, false), de: G.deck("de", 12, false) } });
+  const destinos = async () => { await p.locator("li.row [data-imp]").first().click(); const o = await p.locator("#impMenu .imp-opt").evaluateAll((l) => l.map((x) => x.dataset.impto)); await p.keyboard.press("Escape"); return o; };
+  await mazo(p);
+  ok((await destinos()).includes("fr"), "antes de quitarla, el «+» de importar ofrece Francés para la palabra más reciente (que el francés no tiene)");
+  await goPicker(p);
+  eq(await lenguas(p), LENGUAS, "al principio salen las 10 lenguas de la suite");
+  await abrirGestion(p);
+  eq(await gestion(p).locator("h2").innerText(), "Modificar lenguas", "el botón del pie abre «Modificar lenguas»");
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("[data-restore]").count(), await gestion(p).locator("h3").count()], [10, 0, 0], "con las 10 lenguas y su «Eliminar…», y aún sin «Lenguas quitadas»");
+  eq(await gestion(p).locator('[data-remove="fr"]').getAttribute("aria-label"), "Eliminar… Francés", "cada botón dice a qué lengua se refiere");
+  // paso 1: se puede cancelar sin que cambie nada
+  await gestion(p).locator('[data-remove="fr"]').click();
+  eq(await asistente(p).locator("h2").innerText(), "¿Eliminar Francés de la suite?", "paso 1: pregunta por la lengua");
+  ok(/no borra nada/.test(await txt(asistente(p))) && /Mundario/.test(await txt(asistente(p))), "y avisa de que este paso no borra nada y de dónde dejará de verse: «" + await txt(asistente(p).locator("p").nth(1)) + "»");
+  await asistente(p).locator("[data-x]").click();
+  eq([await asistente(p).evaluate((d) => d.open), await guardada(p, "idiomas:quitada:fr"), await gestion(p).locator("[data-remove]").count()], [false, null, 10], "«Cancelar» no quita nada y deja abierta la lista");
+  // paso 2: el estado del mazo, y «Conservar» ya marcado
+  await alPaso2(p, "fr");
+  eq(await asistente(p).locator("h2").innerText(), "¿Borrar también el mazo de Francés?", "paso 2: qué hacer con el mazo");
+  const guardado = await txt(asistente(p).locator(".suite-deck"));
+  ok(/no tiene carpeta de datos/.test(guardado) && /Copia en este navegador: 3 entradas\./.test(guardado), "cuenta lo que hay guardado (sin carpeta, solo la copia del navegador): «" + guardado + "»");
+  eq([await asistente(p).locator('input[name="suite-erase"]:checked').getAttribute("value"), await asistente(p).locator(".suite-danger").isHidden()], ["keep", true], "«Conservar el mazo» viene marcado y no se enseña el aviso de borrado");
+  await asistente(p).locator("[data-back]").click();
+  eq(await asistente(p).locator("h2").innerText(), "¿Eliminar Francés de la suite?", "«Atrás» vuelve al paso 1");
+  await asistente(p).locator("[data-next]").click(); await asistente(p).locator("[data-next]").click();
+  // paso 3: confirmar. Sin borrar el mazo no hay espera
+  eq(await asistente(p).locator("h2").innerText(), "Último paso: confírmalo", "paso 3");
+  ok(/Quitar Francés de toda la suite/.test(await txt(asistente(p))) && /Conservar su mazo tal como está/.test(await txt(asistente(p))), "resume lo que se va a hacer: quitarla y conservar su mazo");
+  eq([await asistente(p).locator("[data-go]").innerText(), await asistente(p).locator("[data-go]").isEnabled()], ["Quitar Francés", true], "sin borrar el mazo el botón está activo desde el principio");
+  await asistente(p).locator("[data-go]").click(); await p.waitForSelector("dialog.suite-remove [data-done]");
+  ok(/Francés se ha quitado de la suite\. Su mazo sigue guardado: si la recuperas, vuelve tal cual\./.test(await txt(asistente(p))), "resultado: «" + await txt(asistente(p).locator("p")) + "»");
+  await asistente(p).locator("[data-done]").click();
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("h3").innerText(), await gestion(p).locator('[data-restore]').getAttribute("aria-label")], [9, "Lenguas quitadas", "Recuperar Francés"], "la lista se redibuja: 9 lenguas y Francés en «Lenguas quitadas», con «Recuperar»");
+  await cerrarGestion(p);
+  // efectos en Vocabulando
+  eq(await lenguas(p), LENGUAS.filter((c) => c !== "fr"), "la pantalla de idiomas ya no tiene Francés");
+  ok(/"fr"/.test(await guardada(p, "idiomas:quitada:fr")) && (await stored(p, "fr")).deck.length === 3, "queda marcada como quitada y su mazo sigue en el navegador (3 entradas)");
+  await p.evaluate(() => { location.hash = "#fr"; }); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !document.getElementById("picker").hidden && document.getElementById("app").hidden), "abrir «#fr» a mano no entra en una lengua quitada: se queda en la pantalla de idiomas");
+  await p.reload(); await p.waitForSelector("#pickStreak .ps-txt");
+  eq(await lenguas(p), LENGUAS.filter((c) => c !== "fr"), "y sigue quitada al recargar la página");
+  await enterLang(p, "de", "mazo"); await p.click("#langBtn");
+  eq(await p.locator(".lang-opt").evaluateAll((l) => l.map((x) => x.dataset.lang)), ["it", "pt", "no", "ca", "pl", "en", "de", "aw", "el"], "el desplegable de idiomas tampoco la ofrece");
+  await p.keyboard.press("Escape");
+  eq(await destinos(), ["it", "pt", "no", "ca", "pl", "en", "el"], "ni el «+» de importar una entrada a otro idioma (y Aweruk nunca lo ofrece)");
+  // recuperarla
+  await goPicker(p); await abrirGestion(p);
+  await gestion(p).locator('[data-restore="fr"]').click();
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("h3").count(), await p.evaluate(() => document.activeElement.dataset.remove)], [10, 0, "fr"], "«Recuperar» la devuelve a la lista, desaparece «Lenguas quitadas» y el foco va a su «Eliminar…»");
+  await cerrarGestion(p);
+  eq(await lenguas(p), LENGUAS, "vuelve a la pantalla de idiomas");
+  eq(await txt(p.locator('.lang-card[href="#fr"] .lc-stats')), "al día 3 palabras", "con su mazo tal cual (3 palabras)");
+  eq(await guardada(p, "idiomas:quitada:fr"), null, "y ya no consta como quitada");
+  await enterLang(p, "fr", "mazo"); await p.waitForSelector("li.row");
+  eq(await p.locator("li.row").count(), 3, "se puede abrir y sus 3 palabras están ahí");
+  noErrors(p);
+});
+
+test("Modificar lenguas · borrar el mazo exige escribir el nombre, marcar la casilla y esperar 5 s, y borra todo lo del navegador sin que nada lo reescriba", async () => {
+  const fr = G.deck("fr", 3, false);
+  const p = await open({ lang: "fr", prefs: { "vocabulando:dirty:fr": "1" }, seed: { fr, de: G.deck("de", 5, false) } });
+  await p.clock.install();   // los 5 s de espera se avanzan a mano con p.clock.runFor, sin esperar de verdad
+  await goPicker(p); await abrirGestion(p); await alPaso2(p, "fr");
+  const lado = asistente(p);
+  eq(await txt(lado.locator(".suite-deck")), "Vocabulando no tiene carpeta de datos en este navegador: el mazo solo se guarda aquí. Copia en este navegador: 3 entradas, con cambios que aún no están en la carpeta.", "el paso 2 avisa de que la copia del navegador tiene cambios sin guardar en la carpeta");
+  await lado.getByText("Borrar el mazo para siempre").click();
+  ok(await lado.locator(".suite-danger").isVisible() && /irreversible/.test(await txt(lado.locator(".suite-danger"))), "«Borrar el mazo para siempre» enseña el aviso de que es irreversible");
+  const sigue = () => lado.locator("[data-next]").isEnabled();
+  eq(await sigue(), false, "«Continuar» está desactivado hasta confirmar");
+  await lado.locator("[data-typed]").fill("franc"); await lado.locator("[data-sure]").check();
+  eq(await sigue(), false, "con la casilla marcada pero el nombre a medias, sigue desactivado");
+  await lado.locator("[data-typed]").fill("  FRANCÉS ");
+  eq(await sigue(), true, "con el nombre (da igual mayúsculas, acentos y espacios) y la casilla, se activa");
+  await lado.locator("[data-sure]").uncheck();
+  eq(await sigue(), false, "y si se desmarca la casilla, vuelve a desactivarse");
+  await lado.locator("[data-sure]").check();
+  // copia de seguridad: descarga lo que hay (aquí, la copia del navegador, que es la que tiene cambios)
+  const [descarga] = await Promise.all([p.waitForEvent("download"), lado.locator("[data-backup]").click()]);
+  ok(/^vocabulando-fr-copia-\d{4}-\d\d-\d\d\.json$/.test(descarga.suggestedFilename()), "«Descargar una copia antes de borrar» baja «" + descarga.suggestedFilename() + "»");
+  eq(JSON.parse(fs.readFileSync(await descarga.path(), "utf8")).deck.length, 3, "con las 3 entradas del mazo");
+  await p.waitForFunction(() => /Copia descargada/.test(document.querySelector(".suite-backup").textContent));
+  // paso 3: con el mazo en juego, el botón definitivo espera 5 s
+  await lado.locator("[data-next]").click();
+  ok(/Borrar su mazo: la copia de este navegador \(3 entradas\), con sus repasos y estadísticas\. No se puede deshacer\./.test(await txt(lado.locator(".suite-bad"))), "el resumen dice qué se borra: «" + await txt(lado.locator(".suite-bad")) + "»");
+  ok(await lado.locator("[data-go]").isDisabled() && /^Eliminar y borrar el mazo \(\d\)$/.test(await lado.locator("[data-go]").innerText()), "el botón «Eliminar y borrar el mazo» arranca desactivado con la cuenta atrás: «" + await lado.locator("[data-go]").innerText() + "»");
+  await lado.locator("[data-back]").click();
+  eq([await lado.locator("[data-typed]").inputValue(), await lado.locator("[data-sure]").isChecked(), await sigue()], ["  FRANCÉS ", true, true], "«Atrás» conserva lo escrito y la casilla");
+  await lado.locator("[data-next]").click();
+  await p.clock.runFor(4000);
+  ok(await lado.locator("[data-go]").isDisabled() && /\(1\)$/.test(await lado.locator("[data-go]").innerText()), "a los 4 s sigue desactivado, con la cuenta atrás en 1");
+  await p.clock.runFor(1000);
+  eq([await lado.locator("[data-go]").isEnabled(), await lado.locator("[data-go]").innerText()], [true, "Eliminar y borrar el mazo"], "a los 5 s se activa");
+  eq([await guardada(p, "vocabulando:data:fr") !== null, await guardada(p, "idiomas:quitada:fr")], [true, null], "hasta ese momento no se ha borrado nada");
+  await lado.locator("[data-go]").click(); await p.waitForSelector("dialog.suite-remove [data-done]");
+  ok(/Francés se ha quitado de la suite y su mazo se ha borrado\./.test(await txt(lado)), "resultado: «" + await txt(lado.locator("p")) + "»");
+  await lado.locator("[data-done]").click(); await cerrarGestion(p);
+  eq([await guardada(p, "vocabulando:data:fr"), await guardada(p, "vocabulando:dirty:fr"), /"fr"/.test(await guardada(p, "idiomas:quitada:fr"))], [null, null, true], "se borran la copia del navegador y su marca de cambios, y la lengua queda quitada");
+  eq((await stored(p, "de")).deck.length, 5, "el mazo de otra lengua (alemán) no se toca");
+  await p.waitForTimeout(600); await p.evaluate(() => window.dispatchEvent(new Event("focus"))); await p.waitForTimeout(300);
+  eq(await guardada(p, "vocabulando:data:fr"), null, "y nada lo vuelve a escribir (aunque Francés estuviera abierta en memoria al borrarlo)");
+  // al recuperarla vuelve vacía
+  await abrirGestion(p); await gestion(p).locator('[data-restore="fr"]').click(); await cerrarGestion(p);
+  eq(await txt(p.locator('.lang-card[href="#fr"] .lc-stats')), "0 palabras", "recuperada, Francés vuelve sin palabras");
+  noErrors(p);
+});
+
+test("Modificar lenguas · con carpeta de datos: cuenta lo del archivo, no borra sin permiso y, si el archivo no se puede borrar, no se quita ni se borra nada", async () => {
+  const p = await open({ picker: true, seed: { de: G.deck("de", 2, false) } });
+  await p.clock.install();   // los 5 s de espera del último paso se avanzan a mano con p.clock.runFor
+  await connectFolder(p, { "frances.json": JSON.stringify(G.deck("fr", 4, false)), "aleman.json": JSON.stringify(G.deck("de", 2, false)) }); await countIs(p, 2);
+  const lado = asistente(p), prototipo = (metodo, cuerpo) => p.evaluate(([m, c]) => { window.__orig = window.__orig || {}; window.__orig[m] = window.__orig[m] || FileSystemDirectoryHandle.prototype[m]; FileSystemDirectoryHandle.prototype[m] = c ? new Function("return " + c)() : window.__orig[m]; }, [metodo, cuerpo]);
+  // sin permiso para la carpeta: se puede quitar la lengua, pero no borrar su mazo
+  await prototipo("queryPermission", "async () => 'denied'");
+  await goPicker(p); await abrirGestion(p); await alPaso2(p, "fr");
+  await p.waitForFunction(() => /Tu carpeta de datos/.test(document.querySelector(".suite-deck").textContent));
+  ok(/Tu carpeta de datos es «de datos», pero ahora no hay permiso para mirarla\. Ábrela desde Vocabulando \(«Reconectar»\) para poder borrar el mazo\./.test(await txt(lado.locator(".suite-deck"))), "sin permiso: «" + await txt(lado.locator(".suite-deck")) + "»");
+  await lado.getByText("Borrar el mazo para siempre").click();
+  await lado.locator("[data-typed]").fill("Francés"); await lado.locator("[data-sure]").check();
+  ok(await lado.locator(".suite-perm").isVisible() && await lado.locator("[data-next]").isDisabled(), "pide permiso («Dar permiso») y no deja continuar aunque se haya escrito el nombre y marcado la casilla");
+  await lado.locator('input[value="keep"]').check({ force: true });
+  eq(await lado.locator("[data-next]").isEnabled(), true, "pero conservar el mazo sí se puede (quitar la lengua no toca la carpeta)");
+  await lado.locator("[data-x]").click();
+  // con permiso: cuenta las entradas del archivo
+  await prototipo("queryPermission", null);
+  await alPaso2(p, "fr");
+  await p.waitForFunction(() => /frances\.json/.test(document.querySelector(".suite-deck").textContent));
+  eq(await txt(lado.locator(".suite-deck")), "En tu carpeta «de datos»: 4 entradas (frances.json).", "con permiso, el paso 2 cuenta las entradas del archivo de la carpeta");
+  await lado.getByText("Borrar el mazo para siempre").click(); await lado.locator("[data-typed]").fill("francés"); await lado.locator("[data-sure]").check(); await lado.locator("[data-next]").click();
+  ok(/Borrar su mazo: 4 entradas del archivo frances\.json de tu carpeta «de datos», con sus repasos y estadísticas/.test(await txt(lado.locator(".suite-bad"))), "el resumen nombra el archivo: «" + await txt(lado.locator(".suite-bad")) + "»");
+  // el archivo no se puede borrar: se avisa y no se toca nada
+  await prototipo("removeEntry", "async () => { throw new DOMException('no', 'NoModificationAllowedError'); }");
+  await p.clock.runFor(5000);
+  await lado.locator("[data-go]").click(); await p.waitForSelector("dialog.suite-remove [data-done]");
+  eq(await lado.locator("h2").innerText(), "No se ha podido eliminar", "si el archivo no se puede borrar, lo dice");
+  eq(await txt(lado.locator("[role=alert]")), "No se pudo borrar frances.json de tu carpeta «de datos», así que no se ha quitado ni borrado nada.", "y explica que no se ha tocado nada");
+  await lado.locator("[data-done]").click();
+  eq([await gestion(p).locator("[data-remove]").count(), await guardada(p, "idiomas:quitada:fr"), JSON.parse(await folderFile(p, "frances.json")).deck.length], [10, null, 4], "Francés sigue en la suite y su archivo, con las 4 entradas");
+  await cerrarGestion(p);
+  // ahora sí: borra primero el archivo de la carpeta
+  await prototipo("removeEntry", null);
+  await abrirGestion(p); await alPaso2(p, "fr");
+  await p.waitForFunction(() => /frances\.json/.test(document.querySelector(".suite-deck").textContent));
+  await lado.getByText("Borrar el mazo para siempre").click(); await lado.locator("[data-typed]").fill("francés"); await lado.locator("[data-sure]").check(); await lado.locator("[data-next]").click();
+  await p.clock.runFor(5000);
+  await lado.locator("[data-go]").click(); await p.waitForSelector("dialog.suite-remove [data-done]");
+  ok(/su mazo se ha borrado/.test(await txt(lado)), "con la carpeta accesible lo borra: «" + await txt(lado.locator("p")) + "»");
+  await lado.locator("[data-done]").click(); await cerrarGestion(p);
+  eq(await p.evaluate(async () => { const r = await navigator.storage.getDirectory(), n = []; for await (const k of r.keys()) n.push(k); return n.sort(); }), ["aleman.json"], "el archivo frances.json desaparece de la carpeta y el de otra lengua se queda");
+  eq(await guardada(p, "idiomas:quitada:fr") !== null, true, "y la lengua queda quitada");
+  noErrors(p);
+});
+
+test("Modificar lenguas · añadir una lengua propia: valida el código y los nombres, se ve en todo Vocabulando y al quitarla se borran también sus fichas", async () => {
+  const p = await open({ seed: { fr: G.deck("fr", 2, false) } });
+  await p.clock.install();   // los 5 s de espera del último paso se avanzan a mano con p.clock.runFor
+  await goPicker(p); await abrirGestion(p);
+  const alta = p.locator('dialog[aria-labelledby="suite-heading"]'), error = alta.locator("[role=alert]");
+  const rellenar = async (es, nat, codigo) => { await alta.locator('[name="spanish"]').fill(es); await alta.locator('[name="native"]').fill(nat); await alta.locator('[name="code"]').fill(codigo); await alta.locator('[type="submit"]').click(); };
+  // el envío es asíncrono (espera la imagen y el cerrojo de navigator.locks): se lee el aviso cuando ya tiene texto
+  const rechazo = async (es, nat, codigo) => { await rellenar(es, nat, codigo); await p.waitForFunction(() => document.querySelector('dialog[aria-labelledby="suite-heading"] [role=alert]').textContent !== ""); return txt(error); };
+  await gestion(p).locator("[data-add]").click();
+  eq(await alta.locator("h2").innerText(), "Añadir lengua", "«+ Añadir lengua» abre el formulario");
+  await alta.locator('[name="code"]').fill("nl");
+  eq(await txt(alta.locator(".suite-preview")), "Bandera automática", "con un código válido, avisa de que la bandera se genera sola");
+  eq(await rechazo("Francés", "Français", "fr"), "Ese código ya pertenece a una lengua de la suite.", "un código de una lengua de serie se rechaza");
+  eq(await rechazo("Inventada", "Inventada", "zz"), "Introduce un código de idioma ISO 639-1 válido.", "un código que no es ISO 639-1 se rechaza");
+  eq(await rechazo("<b>Neerlandés</b>", "Nederlands", "nl"), "Introduce ambos nombres sin etiquetas HTML.", "los nombres con etiquetas HTML se rechazan");
+  eq([await guardada(p, "idiomas:lengua:nl"), await guardada(p, "idiomas:lengua:zz")], [null, null], "y nada de eso se guarda");
+  await rellenar("Neerlandés", "Nederlands", "NL");
+  await p.waitForFunction(() => !document.querySelector('dialog[aria-labelledby="suite-heading"]').open);
+  eq(JSON.parse(await guardada(p, "idiomas:lengua:nl")).name, "Neerlandés", "con datos válidos se guarda (el código en minúsculas aunque se escriba «NL»)");
+  eq([await gestion(p).locator("[data-remove]").count(), await p.evaluate(() => document.activeElement.hasAttribute("data-add"))], [11, true], "aparece en la lista de «Modificar lenguas» y el foco vuelve a «+ Añadir lengua»");
+  await gestion(p).locator("[data-add]").click();
+  eq(await rechazo("Neerlandés", "Nederlands", "nl"), "Ya existe una lengua con ese código.", "no se puede añadir dos veces");
+  await alta.locator("button", { hasText: "Cancelar" }).click(); await cerrarGestion(p);
+  // se ve en Vocabulando como una lengua más
+  eq(await lenguas(p), [...LENGUAS, "nl"].sort(), "la pantalla de idiomas la muestra");
+  eq([await txt(p.locator('.lang-card[href="#nl"] .lc-name')), await txt(p.locator('.lang-card[href="#nl"] .lc-native')), await txt(p.locator('.lang-card[href="#nl"] .lc-stats')), await p.locator('.lang-card[href="#nl"] .lc-flag svg').count()], ["Neerlandés", "Nederlands", "0 palabras", 1], "con su nombre, su nombre propio, sus palabras y una bandera generada");
+  await enterLang(p, "nl", "crear");
+  eq(await txt(p.locator("#langBtn")), "NL", "se abre como cualquier idioma");
+  await p.fill("#esWord", "la casa"); await p.fill("#deWord", "het huis"); await p.click("#save");
+  await p.waitForFunction(() => document.querySelector(".deck-count") && document.querySelector(".deck-count").textContent === "1 palabra");
+  eq((await stored(p, "nl")).deck.map((e) => [e.esWord, e.deWord]), [["la casa", "het huis"]], "y se pueden guardar palabras en ella");
+  await p.click("#langBtn");
+  eq(await p.locator(".lang-opt").count(), 11, "el desplegable de idiomas la incluye");
+  await p.keyboard.press("Escape");
+  // fichas de las otras salas
+  await p.evaluate(() => { localStorage.setItem("idiomas:fichas:Conjugario:nl", JSON.stringify([{ a: 1 }, { a: 2 }])); localStorage.setItem("idiomas:fichas:Mundario:nl", JSON.stringify([{ a: 3 }])); });
+  await goPicker(p); await abrirGestion(p); await alPaso2(p, "nl");
+  await p.waitForFunction(() => /Fichas propias/.test(document.querySelector(".suite-deck").textContent));
+  eq(await txt(asistente(p).locator(".suite-deck")), "Vocabulando no tiene carpeta de datos en este navegador: el mazo solo se guarda aquí. Copia en este navegador: 1 entrada, con cambios que aún no están en la carpeta. Fichas propias en Conjugario, Mundario: 3.", "el paso 2 cuenta también las fichas propias de las otras salas");
+  await asistente(p).getByText("Borrar el mazo para siempre").click();
+  eq(await txt(asistente(p).locator(".suite-choice")), "Qué hacer con sus entradas Conservar el mazo Las entradas, sus repasos y estadísticas se quedan guardados. Si recuperas la lengua, vuelven tal cual. Borrar el mazo para siempre Se borran sus entradas con sus repasos y estadísticas, y tus fichas de esta lengua en Conjugario, Declinario y Mundario.", "y la opción de borrar avisa de que también se borran sus fichas de Conjugario, Declinario y Mundario");
+  await asistente(p).locator("[data-typed]").fill("neerlandes"); await asistente(p).locator("[data-sure]").check(); await asistente(p).locator("[data-next]").click();
+  ok(/la copia de este navegador \(1 entrada\), 3 fichas de Conjugario, Mundario/.test(await txt(asistente(p).locator(".suite-bad"))), "el resumen: «" + await txt(asistente(p).locator(".suite-bad")) + "»");
+  await p.clock.runFor(5000); await asistente(p).locator("[data-go]").click(); await p.waitForSelector("dialog.suite-remove [data-done]");
+  await asistente(p).locator("[data-done]").click();
+  eq(await p.evaluate(() => ["vocabulando:data:nl", "idiomas:fichas:Conjugario:nl", "idiomas:fichas:Mundario:nl"].map((k) => localStorage.getItem(k))), [null, null, null], "se borran el mazo y las fichas de esa lengua");
+  eq([JSON.parse(await guardada(p, "idiomas:quitada:nl")).code, JSON.parse(await guardada(p, "idiomas:lengua:nl")).name], ["nl", "Neerlandés"], "queda marcada como quitada y su definición se conserva, por si se recupera");
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("[data-restore]").getAttribute("aria-label")], [10, "Recuperar Neerlandés"], "y sale en «Lenguas quitadas»");
+  // una lengua quitada no se puede volver a crear: hay que recuperarla
+  await gestion(p).locator("[data-add]").click();
+  eq(await rechazo("Neerlandés", "Nederlands", "nl"), "Esa lengua está quitada de la suite: recupérala en «Lenguas quitadas», dentro de «Modificar lenguas».", "añadirla otra vez remite a «Lenguas quitadas»");
+  await alta.locator("button", { hasText: "Cancelar" }).click(); await cerrarGestion(p);
+  eq(await lenguas(p), LENGUAS, "y quitada no sale en la pantalla de idiomas");
+  noErrors(p);
+});
+
+test("Modificar lenguas · Aweruk se quita de la suite sin tocar su repaso privado y no ofrece borrar nada", async () => {
+  const p = await open({ seed: { fr: G.deck("fr", 2, false) }, prefs: { "vocabulando:aw:perfil": "guardado" } });
+  await goPicker(p); await abrirGestion(p); await gestion(p).locator('[data-remove="aw"]').click();
+  eq(await txt(asistente(p).locator("h2")), "¿Eliminar Aweruk de la suite?", "Aweruk se quita como cualquier lengua");
+  await asistente(p).locator("[data-next]").click();
+  eq(await txt(asistente(p).locator("h2")), "¿Borrar también el mazo de Aweruk?", "el paso 2 es el del mazo");
+  eq([await asistente(p).locator('input[name="suite-erase"]').count(), await asistente(p).locator("[data-typed]").count(), await asistente(p).locator("[data-sure]").count()], [0, 0, 0], "sin opción de borrar: ni radios, ni nombre que escribir, ni casilla");
+  ok((await txt(asistente(p))).includes("El repaso de Aweruk se sincroniza con tu diccionario privado, así que desde aquí no se borra nada: solo se quita la lengua de la suite."), "y explica por qué: el repaso se sincroniza con su diccionario privado");
+  await asistente(p).locator("[data-next]").click();   // no hay que escribir ni marcar nada
+  eq([await asistente(p).locator(".suite-sum li").count(), await asistente(p).locator(".suite-bad").count(), await txt(asistente(p).locator("[data-go]"))], [1, 0, "Quitar Aweruk"], "el paso 3 solo resume quitarla, sin borrar y sin espera");
+  eq(await asistente(p).locator("[data-go]").isDisabled(), false, "y se puede confirmar enseguida");
+  await asistente(p).locator("[data-go]").click(); await p.waitForSelector("dialog.suite-remove [data-done]");
+  eq(await txt(asistente(p).locator("p")), "Aweruk se ha quitado de la suite.", "el resultado no habla de mazos");
+  await asistente(p).locator("[data-done]").click();
+  eq([await lenguas(p), await guardada(p, "vocabulando:aw:perfil")], [LENGUAS.filter((c) => c !== "aw"), "guardado"], "sale de la pantalla de idiomas y lo suyo guardado en el navegador no se toca");
+  await cerrarGestion(p);
+  await p.evaluate(() => { location.hash = "#aw"; }); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !document.getElementById("picker").hidden && document.getElementById("app").hidden), "abrir «#aw» a mano no entra en Aweruk: se queda en la pantalla de idiomas");
+  await abrirGestion(p);
+  await gestion(p).locator("[data-restore]").click();
+  eq([(await lenguas(p)).includes("aw"), await p.evaluate(() => localStorage.getItem("idiomas:quitada:aw"))], [true, null], "y se recupera desde «Lenguas quitadas»");
+  noErrors(p);
+});
+
+test("Modificar lenguas · quitar o recuperar en otra pestaña se nota al instante en las demás, y la lengua abierta vuelve a la pantalla de idiomas", async () => {
+  const a = await open({ lang: "fr", seed: { fr: G.deck("fr", 3, false) } });
+  await a.waitForSelector("#langBtn");
+  const b = await a.context().newPage(); b.errs = []; b.on("pageerror", (e) => b.errs.push(String(e)));
+  await b.goto(BASE + "Vocabulando.html"); await b.waitForSelector("#pickStreak .ps-txt");
+  eq([await a.evaluate(() => location.hash), (await lenguas(b)).includes("fr")], ["#fr", true], "una pestaña tiene Francés abierto y la otra está en la pantalla de idiomas");
+  await abrirGestion(b); await alPaso2(b, "fr"); await asistente(b).locator("[data-next]").click(); await asistente(b).locator("[data-go]").click();
+  await b.waitForSelector("dialog.suite-remove [data-done]");
+  await a.waitForFunction(() => location.hash === "");
+  await a.waitForSelector("#pickStreak .ps-txt");
+  eq([await a.evaluate(() => location.hash), await lenguas(a)], ["", LENGUAS.filter((c) => c !== "fr")], "la pestaña que tenía Francés abierto vuelve a la pantalla de idiomas, ya sin Francés");
+  ok(await guardada(a, "vocabulando:data:fr") !== null, "y el mazo conservado sigue en el navegador");
+  await asistente(b).locator("[data-done]").click(); await gestion(b).locator("[data-restore]").click();
+  await a.waitForFunction(() => document.querySelector('#langGrid .lang-card[href="#fr"]'));
+  eq(await lenguas(a), LENGUAS, "al recuperarla en la otra pestaña, vuelve a aparecer aquí sin recargar");
+  noErrors(a); noErrors(b);
+});
+
+test("Modificar lenguas · las tarjetas se reparten en filas equilibradas, también al quitar una lengua", async () => {
+  const p = await open({ seed: { fr: G.deck("fr", 2, false) } });
+  await goPicker(p);
+  // calculado a mano con la regla «los sobrantes se reparten por parejas equidistantes, desde el centro»:
+  // 10 en 3 filas = 3+3+3 y 1 sobrante, que va a la fila central; 11 en 3 = 3+3+3 y 2 sobrantes, uno a cada extremo;
+  // 10 con 3 por fila = 4 filas de 2 y 2 sobrantes, a las dos filas centrales; 5 con 2 por fila = 3 filas de 1 y 2 sobrantes, a los extremos
+  eq(await p.evaluate(() => [[10, 4], [9, 4], [11, 4], [10, 3], [5, 2], [1, 4], [0, 4]].map(([n, c]) => SuiteLanguages.rowSizes(n, c))), [[3, 4, 3], [3, 3, 3], [4, 3, 4], [2, 3, 3, 2], [2, 1, 2], [1], []], "rowSizes reparte los sobrantes por parejas desde el centro");
+  const filas = () => p.evaluate(() => { const g = document.getElementById("langGrid"), t = new Map(); Array.from(g.children).forEach((c) => { const y = Math.round(c.getBoundingClientRect().top); t.set(y, (t.get(y) || 0) + 1); }); return Array.from(t.keys()).sort((x, y) => x - y).map((y) => t.get(y)); });
+  eq(await filas(), [3, 4, 3], "con las 10 lenguas, la pantalla las muestra en filas de 3, 4 y 3");
+  await abrirGestion(p); await alPaso2(p, "fr"); await asistente(p).locator("[data-next]").click(); await asistente(p).locator("[data-go]").click();
+  await p.waitForSelector("dialog.suite-remove [data-done]"); await asistente(p).locator("[data-done]").click(); await cerrarGestion(p);
+  eq(await filas(), [3, 3, 3], "al quitar una, las 9 que quedan se reparten en 3 filas de 3");
+  noErrors(p);
+});
 
 test("Aweruk · aprobaciones, correcciones y perfiles sin conexión", async () => {
   const p = await open({ lang: "aw" });

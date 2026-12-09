@@ -16,6 +16,7 @@ Abren la app en un Chromium real (con [Playwright](https://playwright.dev)) y la
 - **Compatibilidad con Mac y Safari:** que el código no use nada posterior a Safari 15.4, que Cmd o Ctrl con 0-3, J, K, L y el punto no valoren la tarjeta, la copia del portapapeles cuando el moderno la rechaza y una traducción que llega tras salir del idioma. **No se prueba en un Safari real**: eso solo lo puede confirmar un Mac.
 - **Pronunciación:** solo con voces de acento europeo, **con voces simuladas** del navegador: lo que se comprueba es qué voz elige la app, no cómo suena.
 - **Botón «IPA»:** la transcripción fonética con acento europeo (en inglés, convertida a SSB, el sistema de Geoff Lindsey), **con páginas del Wiktionary simuladas**, escritas a mano a partir de su marcado: no son respuestas reales del servicio.
+- **«Modificar lenguas»** (el botón de la pantalla de idiomas): quitar una lengua de toda la suite y recuperarla (la lista, el asistente de tres pasos y que su mazo vuelva tal cual); borrar el mazo con sus salvaguardas (escribir el nombre, marcar la casilla, descargar una copia y la espera de 5 s); la carpeta de datos (cuenta lo del archivo, pide permiso y, si el archivo no se puede borrar, no se quita ni se borra nada); añadir una lengua propia (validación del código y de los nombres, bandera automática y borrado de sus fichas en las otras salas); Aweruk (se quita sin borrar nada); que otra pestaña se entere al instante; y el reparto de las tarjetas en filas.
 - **Aweruk:** las aprobaciones, las correcciones y los perfiles de Gonzalo y María, también sin conexión, con la API de GitHub simulada.
 - **Funcionamiento sin conexión** y el manifiesto de la web.
 - **Desplegable de webs** con el logo de cada app (Vocabulando, Conjugario, Declinario y Mundario): solo aparece al abrir los archivos del disco, así que esas pruebas abren `file://` (les basta la carpeta `Vocabulando`: solo comprueban que el menú enlaza con las otras tres webs).
@@ -36,7 +37,7 @@ Después, siempre:
 npm test
 ```
 
-Tardan algo más de un minuto. Si todo va bien termina con `TODO OK`; cada fallo sale como `FALLA` con lo que se obtuvo y lo que se esperaba.
+Tardan en torno a minuto y medio. Si todo va bien termina con `TODO OK`; cada fallo sale como `FALLA` con lo que se obtuvo y lo que se esperaba.
 Para ejecutar solo las pruebas cuyo nombre contenga un texto: `node run.js deshacer`.
 
 ## Qué tocan y qué no
@@ -58,5 +59,6 @@ Ayudantes que conviene conocer, porque la app cambia de sitio las cosas y las pr
 - `ajustes(p)` despliega los ajustes de estudio (el engranaje de Estudiar), donde están `#newWords`, `#newSents`, `#typeSw`, `#autoRateSw`, `#clozeSw`, `#dictSw`, `#revSw` y `#autoSpeakSw`.
 - `siguiente(p)` espera a que se guarde la respuesta escrita (valorada sola) y pasa a la tarjeta siguiente.
 - `at(p, "2026-03-05 12:00:12")` mueve el reloj simulado (hace falta `now` en `open`).
+- `await p.clock.install()` justo después de `open` y `await p.clock.runFor(5000)` adelantan los temporizadores de la página sin esperar de verdad: así se prueba la espera de 5 s del último paso de «Modificar lenguas». No se combina con `now`, que simula la hora a su manera.
 
 Cuando cambies la app, cambia la prueba **solo si lo que hace la app ahora es lo correcto**: no cambies una aserción para que pase. Si la prueba tiene razón, lo que hay que arreglar es la app.
