@@ -74,7 +74,7 @@ async function open(o = {}) {
   }
   return page;
 }
-// Abrir una de las tres webs directamente desde el disco (file://): así aparece el desplegable de webs, que por http se oculta
+// Abrir una de las cuatro webs directamente desde el disco (file://): así aparece el desplegable de webs, que por http se oculta
 // porque las rutas relativas entre carpetas no valdrían. Internet sigue bloqueado.
 const REPO = path.resolve(ROOT, "..");
 async function openFile(rel, o = {}) {
@@ -297,7 +297,9 @@ test("Crear · bajo el formulario quedan las 5 últimas añadidas y un enlace al
 
 test("Mazo · cuatro pestañas caben en el móvil y la ayuda lo explica", async () => {
   const p = await open({ viewport: { width: 390, height: 800 }, seed: newDeck("de", 40, true) }); await mazo(p);
-  eq(await p.evaluate(() => [...document.querySelectorAll(".tab")].map((b) => b.textContent)), ["Crear", "Estudiar", "Mazo", "Actividad"], "las cuatro pestañas, en ese orden");
+  // Estudiar es la primera pestaña y lleva una insignia con las tarjetas por repasar (40 palabras con repaso: 80 tarjetas vencidas)
+  eq(await p.evaluate(() => [...document.querySelectorAll(".tab")].map((b) => [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(""))), ["Estudiar", "Crear", "Mazo", "Actividad"], "las cuatro pestañas, en ese orden");
+  eq(await p.evaluate(() => { const e = document.getElementById("tabDue"); return [e.hidden, e.textContent, e.getAttribute("aria-label")]; }), [false, "80", "80 por repasar"], "la insignia de Estudiar dice cuántas tarjetas tocan");
   eq(await p.evaluate(() => [document.documentElement.scrollWidth > innerWidth + 1, [...document.querySelectorAll(".tab")].every((b) => b.getBoundingClientRect().right <= innerWidth && b.getBoundingClientRect().left >= 0)]), [false, true], "sin desplazamiento horizontal y todas dentro de la pantalla");
   await p.click(".js-info:visible"); const h = await txt(p.locator("#infoOverlay"));
   ok(/Mazo/.test(h) && /no distingue mayúsculas ni acentos/.test(h) && /cambias de idioma sin pasar por la pantalla de inicio/.test(h), "la ayuda describe Mazo y el chip del idioma");
@@ -305,8 +307,12 @@ test("Mazo · cuatro pestañas caben en el móvil y la ayuda lo explica", async 
 });
 
 // ---- racha general, resumen del selector, escribir la respuesta y pausar ----
-const goPicker = async (p) => { await p.evaluate(() => { location.hash = ""; }); await p.waitForSelector("#pickStreak .ps-main"); };
-const streakTxt = (p) => txt(p.locator("#pickStreak"));
+const goPicker = async (p) => { await p.evaluate(() => { location.hash = ""; }); await p.waitForSelector("#pickStreak .ps-txt"); };
+// El selector enseña la llama con los días de racha (#pickStreak) y el aro «Hoy» (#pickToday); el texto completo va en su aria-label
+const streakTxt = (p) => p.locator("#pickStreak").getAttribute("aria-label");
+const todayTxt = (p) => p.locator("#pickToday").getAttribute("aria-label");
+// Desde el selector se entra siempre en Estudiar (no en Crear): con «tab» se pasa luego a esa pestaña
+const enterLang = async (p, code, tab) => { await p.click('.lang-card[href="#' + code + '"]'); await p.waitForSelector("#app:not([hidden]) .tab.is-active"); if (tab) { await p.click('.tab[data-tab="' + tab + '"]'); await p.waitForSelector('.tab.is-active[data-tab="' + tab + '"]'); } };
 const withDays = (code, n, days) => { const d = G.deck(code, n, false); d.stats.byDay = days; return d; };
 
 test("Racha · cuenta los días en que llegas a la meta sumando todos los idiomas, y perdona un día suelto por semana", async () => {
@@ -315,8 +321,11 @@ test("Racha · cuenta los días en que llegas a la meta sumando todos los idioma
     fr: withDays("fr", 3, { "2026-11-09": 5, "2026-11-07": 4, "2026-11-04": 8 }) } });
   await goPicker(p);
   const s1 = await streakTxt(p);
-  ok(/5 días de racha/.test(s1) && /Hoy 0 \/ 10/.test(s1) && /Mejor 5/.test(s1), "5 días de racha (el 7 no llegó, pero se perdona) y hoy aún puede cumplirse: «" + s1 + "»");
-  await p.click('.lang-card[href="#de"]'); await p.waitForSelector(".deck-list"); await p.click('.tab[data-tab="actividad"]');
+  ok(/^5 días de racha/.test(s1) && /hoy 0 de 10 repasos/.test(s1), "5 días de racha (el 7 no llegó, pero se perdona) y hoy aún puede cumplirse: «" + s1 + "»");
+  eq(await todayTxt(p), "Hoy: 0 de 10 repasos", "el aro de «Hoy» cuenta los repasos de hoy frente a la meta");
+  eq(await p.locator("#pickStreak .ps-txt").evaluate((e) => [...e.children].map((x) => x.textContent)), ["5", "días"], "la llama enseña los días de racha");
+  eq(await p.locator("#pickStreak .ps-cal-h span").evaluateAll((e) => e.map((x) => x.textContent)), ["noviembre 2026", "5 días"], "el calendario del mes cuenta los días con la meta cumplida (el 4, 5, 6, 8 y 9)");
+  await enterLang(p, "de", "actividad");
   const g = await txt(p.locator(".st-grid").first());
   ok(/RACHA 5 días seguidos/i.test(g) && /MEJOR RACHA 5 días/i.test(g) && /HOY 0 \/ 10 10 para la meta/i.test(g), "Actividad lo cuenta igual: " + g);
   ok((await p.evaluate(() => { const r = document.querySelector(".goal-row").getBoundingClientRect(); return document.querySelector(".goal-row + .act-sub").getBoundingClientRect().top - r.bottom; })) >= 12, "el texto explicativo no va pegado a la meta diaria");
@@ -331,13 +340,17 @@ test("Racha · cuenta los días en que llegas a la meta sumando todos los idioma
 test("Racha · dos días fallados en una semana la rompen, y hoy cumplido la alarga", async () => {
   const p = await open({ now: [2026, 11, 10, 12, 0, 0], seed: { de: withDays("de", 3, { "2026-11-08": 12, "2026-11-06": 10, "2026-11-05": 10, "2026-11-04": 11 }) } });
   await goPicker(p);
-  ok(/0 días de racha/.test(await streakTxt(p)) && /Mejor 4/.test(await streakTxt(p)), "faltan el 9 y el 7 (el 7 se perdona, el 9 no): racha 0 y mejor 4: «" + await streakTxt(p) + "»");
+  ok(/^0 días de racha/.test(await streakTxt(p)), "faltan el 9 y el 7 (el 7 se perdona, el 9 no): racha 0: «" + await streakTxt(p) + "»");
+  ok(await p.locator("#pickStreak.is-zero.is-idle").count() === 1, "sin racha y sin la meta de hoy, la llama va apagada");
+  await enterLang(p, "de", "actividad");
+  ok(/MEJOR RACHA 4 días/i.test(await txt(p.locator(".st-grid").first())), "la mejor racha (4) se ve en Actividad: «" + await txt(p.locator(".st-grid").first()) + "»");
   const q = await open({ now: [2026, 11, 10, 12, 0, 0], seed: { de: withDays("de", 3, { "2026-11-10": 10, "2026-11-09": 10, "2026-11-08": 10 }) } });
   await goPicker(q);
-  ok(/3 días de racha/.test(await streakTxt(q)) && /Hoy 10 \/ 10 ✓/.test(await streakTxt(q)), "con hoy cumplido cuenta hoy y se marca ✓: «" + await streakTxt(q) + "»");
+  ok(/^3 días de racha, hoy cumplido$/.test(await streakTxt(q)) && /meta cumplida/.test(await todayTxt(q)), "con hoy cumplido cuenta hoy y se marca como cumplido: «" + await streakTxt(q) + "» · «" + await todayTxt(q) + "»");
+  ok(await q.locator("#pickToday.is-done").count() === 1 && await q.locator("#pickStreak.is-idle").count() === 0, "el aro de «Hoy» se completa y la llama se enciende");
   const r = await open({ now: [2026, 11, 11, 3, 0, 0], seed: { de: withDays("de", 3, { "2026-11-09": 10, "2026-11-10": 10 }) } });
   await goPicker(r);
-  ok(/2 días de racha/.test(await streakTxt(r)) && /Hoy 10 \/ 10 ✓/.test(await streakTxt(r)), "a las 3 de la madrugada todavía es el día de estudio anterior (hasta las 4:00)");
+  ok(/^2 días de racha, hoy cumplido$/.test(await streakTxt(r)) && /meta cumplida/.test(await todayTxt(r)), "a las 3 de la madrugada todavía es el día de estudio anterior (hasta las 4:00)");
   noErrors(p); noErrors(q); noErrors(r);
 });
 
@@ -353,13 +366,16 @@ test("Selector · cada idioma dice cuántas tarjetas tocan (sin contar las pausa
   const de = G.deck("de", 12, true); de.deck[0].paused = true;
   const p = await open({ now: [2026, 3, 5, 12, 0, 0], seed: { de, fr: G.deck("fr", 3, false) } });
   await goPicker(p);
-  const card = (c) => txt(p.locator('.lang-card[href="#' + c + '"] .lc-stat'));
-  eq(await card("de"), "10 por repasar · 12 palabras", "alemán: 6 palabras vencen con palabra y frase (12 tarjetas), menos las 2 de la pausada");
-  eq(await card("fr"), "Al día · 3 palabras", "francés: nada que repasar");
-  eq(await card("pl"), "Aún sin palabras", "polaco: vacío");
-  ok(await p.locator('.lang-card[href="#de"] .lc-stat.has-due').count() === 1 && await p.locator('.lang-card[href="#fr"] .lc-stat.has-due').count() === 0, "solo se resalta el que tiene trabajo");
-  await p.click('.lang-card[href="#de"]'); await p.waitForSelector(".deck-list"); await goPicker(p);
-  eq(await card("de"), "10 por repasar · 12 palabras", "al volver desde un idioma sigue igual");
+  // Cada tarjeta reparte sus datos por filas (lc-row): una con lo que toca repasar (o «al día») y otra con el total de palabras
+  const card = (c) => txt(p.locator('.lang-card[href="#' + c + '"] .lc-stats'));
+  eq(await card("de"), "10 por repasar 12 palabras", "alemán: 6 palabras vencen con palabra y frase (12 tarjetas), menos las 2 de la pausada");
+  eq(await card("fr"), "al día 3 palabras", "francés: nada que repasar");
+  eq(await card("pl"), "0 palabras", "polaco: vacío");
+  eq(await p.locator('.lang-card[href="#de"] .lc-row').evaluateAll((e) => e.map((x) => x.className)), ["lc-row is-due", "lc-row"], "alemán: la fila de lo pendiente va resaltada");
+  eq(await p.locator('.lang-card[href="#fr"] .lc-row').evaluateAll((e) => e.map((x) => x.className)), ["lc-row is-ok", "lc-row"], "francés: la fila «al día» no se resalta como pendiente");
+  ok(await p.locator('.lang-card[href="#pl"] .lc-row.is-zero').count() === 1 && await p.locator('.lang-card[href="#pl"] .lc-row.is-due, .lang-card[href="#pl"] .lc-row.is-ok').count() === 0, "polaco: solo la fila de palabras, atenuada");
+  await enterLang(p, "de"); await goPicker(p);
+  eq(await card("de"), "10 por repasar 12 palabras", "al volver desde un idioma sigue igual");
   noErrors(p);
 });
 
@@ -368,6 +384,10 @@ const lib = (extra = {}) => bucket("de", [
   { esWord: "la calle", deWord: "die Straße" }, { esWord: "la ciudad", deWord: "die Stadt" }, { esWord: "el niño", deWord: "das Kind", esSent: "El niño duerme", deSent: "Das Kind schläft" }], extra);
 const front = (p) => txt(p.locator(".k-front"));
 const typeInto = async (p, v) => { await p.fill("#typedIn", v); await p.click("#typedCheck"); await p.waitForSelector(".typed-res"); };
+// Con la valoración automática (la de por defecto) la respuesta escrita se puntúa sola y «Siguiente» (que espera a que se guarde) pasa a la tarjeta que sigue
+// Los ajustes de estudio (nuevas al día, meta, modos…) están en Estudiar, tras el engranaje (#studyGear): este ayudante los despliega
+const ajustes = async (p) => { await p.click('.tab[data-tab="estudiar"]'); if (!(await p.locator("#studySet").count())) await p.click("#studyGear"); await p.waitForSelector("#studySet"); };
+const siguiente = async (p) => { await p.click("#typedNext:not([disabled])"); await p.waitForFunction(() => !document.querySelector("#typedNext")); };
 
 test("Crear · una traducción automática que llega cuando ya has salido del idioma no rompe nada", async () => {
   const p = await open({ seed: { de: lib() } });
@@ -375,9 +395,9 @@ test("Crear · una traducción automática que llega cuando ya has salido del id
   await p.route(/api\.mymemory\.translated\.net/, async (r) => { await espera; r.fulfill({ contentType: "application/json", body: JSON.stringify({ matches: [{ segment: "x", translation: "Das Haus ist groß", match: 1 }] }) }); });
   await p.click('.tab[data-tab="crear"]'); await p.fill("#esSent", "La casa es grande");
   await p.click("#sentTransDe");
-  await p.evaluate(() => { location.hash = ""; }); await p.waitForSelector("#pickStreak .ps-main");
+  await p.evaluate(() => { location.hash = ""; }); await p.waitForSelector("#pickStreak .ps-txt");
   soltar(); await p.waitForTimeout(600);
-  eq(await p.locator("#pickStreak .ps-main").count(), 1, "sigues en la pantalla de idiomas");
+  eq(await p.locator("#pickStreak .ps-txt").count(), 1, "sigues en la pantalla de idiomas");
   noErrors(p);
 });
 
@@ -406,8 +426,8 @@ test("Escribir la respuesta · el apóstrofo tipográfico (Mac, iPad o texto peg
   for (let k = 0; k < 2; k++) {
     const f = await front(p), esc = f === "el amigo" ? curvo("l'ami") : recto("l’eau"); // siempre el contrario de como está guardada
     await p.fill("#typedIn", esc); await p.click("#typedCheck"); await p.waitForSelector(".typed-res");
-    ok(await p.locator(".typed-res.ok").count() === 1, f + " ← «" + esc + "»: " + await txt(p.locator(".typed-res")));
-    await p.click(".r.suggested"); await p.waitForFunction(() => !document.querySelector("[data-rate]"));
+    ok(await p.locator(".typed-res.is-ok").count() === 1, f + " ← «" + esc + "»: " + await txt(p.locator(".typed-res")));
+    await siguiente(p);
   }
   noErrors(p);
   const q = await open({ lang: "fr", speech: ["fr-FR"], prefs: { "vocabulando:type": "1", "vocabulando:dict": "1" }, seed: { fr: frDeck() } }); await study(q);
@@ -416,8 +436,8 @@ test("Escribir la respuesta · el apóstrofo tipográfico (Mac, iPad o texto peg
     const sent = (await q.evaluate(() => window.__spoken.map((x) => x.text))).pop(), cambiada = /’/.test(sent) ? recto(sent) : curvo(sent);
     ok(cambiada !== sent, "(se escribe «" + cambiada + "» y suena «" + sent + "»)");
     await q.fill("#typedIn", cambiada); await q.keyboard.press("Enter"); await q.waitForSelector(".typed-res");
-    ok(await q.locator(".typed-res.ok").count() === 1, "dictado con el otro apóstrofo: " + await txt(q.locator(".typed-res")));
-    await q.click(".r.suggested"); await q.waitForFunction(() => !document.querySelector("[data-rate]"));
+    ok(await q.locator(".typed-res.is-ok").count() === 1, "dictado con el otro apóstrofo: " + await txt(q.locator(".typed-res")));
+    await siguiente(q);
   }
   noErrors(q);
 });
@@ -454,33 +474,86 @@ test("Escribir la respuesta · Intro con el campo vacío hace exactamente lo mis
   noErrors(q);
 });
 
-test("Escribir la respuesta · corrige con tolerancia, sugiere la nota y no confunde las teclas", async () => {
+test("Escribir la respuesta · corrige con tolerancia, se valora sola y no confunde las teclas", async () => {
   const p = await open({ prefs: { "vocabulando:type": "1" }, seed: { de: lib() } }); await study(p);
   ok(await p.locator("#typedIn").isVisible() && await p.locator("#show").count() === 0, "con el modo activado hay un campo en vez de «Mostrar respuesta»");
   ok(await p.evaluate(() => document.activeElement && document.activeElement.id === "typedIn"), "y está enfocado");
-  await p.fill("#typedIn", "jklñ0123p"); await p.click("#typedCheck", { trial: true });
-  eq(await p.locator("[data-rate]").count(), 0, "las letras J K L Ñ y los números no valoran mientras escribes");
+  await p.locator("#typedIn").pressSequentially("jklñ0123p"); await p.click("#typedCheck", { trial: true });
+  eq([await p.locator("[data-rate], [data-rerate]").count(), await p.locator(".karte.is-flipped").count(), (await stored(p)).log.length], [0, 0, 0], "las letras J K L Ñ y los números no valoran mientras escribes");
   await p.fill("#typedIn", "");
   await p.click("#typedCheck"); ok(/Escribe tu respuesta/.test(await txt(p.locator("#toast"))), "sin escribir nada no corrige: avisa");
-  const cases = { "la manzana": ["Apfel", "near", "Hard", /falta el artículo/], "el gato": ["der Kater", "ok", "Good", /Correcto/], "la calle": ["die strasse", "near", "Hard", /mayúsculas y acentos/], "la ciudad": ["das Haus", "bad", "Again", /No coincide/] };
-  const ratings = {};
+  // la valoración sale sola: error → Otra vez, casi (artículo, acentos) → Difícil, acierto inmediato → Fácil (los tiempos, en la prueba de más abajo)
+  const cases = { "la manzana": ["Apfel", "near", "Hard", /falta el artículo/, /^Casi$/], "el gato": ["der Kater", "ok", "Easy", /✓/, /^Correcto y rápido$/], "la calle": ["die strasse", "near", "Hard", /mayúsculas y acentos/, /^Casi$/], "la ciudad": ["das Haus", "bad", "Again", /✗/, /^No coincide$/] };
+  for (let k = 0; k < 4; k++) {
+    const f = await front(p), c = cases[f];
+    await p.fill("#typedIn", c[0]); await p.keyboard.press("Enter"); await p.waitForSelector("#typedNext:not([disabled])");
+    const res = await txt(p.locator(".typed-res"));
+    ok(await p.locator(".typed-res.is-" + c[1]).count() === 1 && c[3].test(res), f + " ← «" + c[0] + "»: " + res);
+    eq([await p.locator(".r.is-sel").getAttribute("data-rerate"), await p.locator(".r.is-sel").count(), await p.locator(".r.is-dim").count()], [c[2], 1, 3], "se valora sola «" + c[2] + "» y las otras tres notas quedan atenuadas");
+    eq(await txt(p.locator(".typed-cap")), c[4].source.replace(/[\^$]/g, ""), "y dice por qué");
+    await siguiente(p);
+  }
+  const d = await stored(p); eq(d.log.map((r) => r[2]), [2, 4, 2, 1], "lo valorado queda guardado con esas notas (Difícil, Fácil, Difícil, Otra vez)");
+  ok(await p.locator("#typedIn").count() === 1 && await p.locator("#typedIn").inputValue() === "", "la siguiente tarjeta trae el campo vacío");
+  await p.fill("#typedIn", "abc"); await p.evaluate(() => window.dispatchEvent(new HashChangeEvent("hashchange")));
+  eq(await p.inputValue("#typedIn"), "abc", "si la página se vuelve a dibujar mientras escribes (cambio de ventana…), lo escrito no se pierde");
+  await p.click("#typedSkip"); await p.waitForSelector("#typedNext:not([disabled])");
+  eq([await p.locator(".typed-res.is-bad .tr-time").innerText(), await p.locator(".typed-res .tr-fix, .typed-res .typed-diff").count(), await p.locator(".r.is-sel").getAttribute("data-rerate"), await txt(p.locator(".typed-cap"))],
+    ["sin respuesta", 0, "Again", "Sin respuesta"], "«No lo sé» la muestra sin corregir y se valora «Otra vez»");
+  await siguiente(p);
+  await p.click('.seg-btn[data-mode="sentence"]'); ok(await p.locator("#show").count() === 1 && await p.locator("#typedIn").count() === 0, "en Frases no se escribe: sigue «Mostrar respuesta»");
+  await ajustes(p); await p.click("#typeSw");
+  await study(p); ok(await p.locator("#show").count() === 1, "apagado el modo, vuelve «Mostrar respuesta»");
+  noErrors(p);
+});
+
+test("Escribir la respuesta · con la valoración a mano se corrige igual, se sugiere la nota y la eliges tú", async () => {
+  const p = await open({ prefs: { "vocabulando:type": "1", "vocabulando:autoRate": "0" }, seed: { de: lib() } }); await study(p);
+  const cases = { "la manzana": ["Apfel", "near", "Hard", /falta el artículo/, /casi/], "el gato": ["der Kater", "ok", "Easy", /✓/, /✓/], "la calle": ["die strasse", "near", "Hard", /mayúsculas y acentos/, /casi/], "la ciudad": ["das Haus", "bad", "Again", /✗/, /✗/] };
   for (let k = 0; k < 4; k++) {
     const f = await front(p), c = cases[f];
     await p.fill("#typedIn", c[0]); await p.keyboard.press("Enter"); await p.waitForSelector(".typed-res");
     const res = await txt(p.locator(".typed-res"));
-    ok(await p.locator(".typed-res." + c[1]).count() === 1 && c[3].test(res), f + " ← «" + c[0] + "»: " + res);
-    eq(await p.locator(".r.suggested").getAttribute("data-rate"), c[2], "se sugiere «" + c[2] + "»");
-    ratings[f] = c[2]; await p.click(".r.suggested"); await p.waitForFunction(() => !document.querySelector("[data-rate]"));
+    ok(await p.locator(".typed-res.is-" + c[1]).count() === 1 && c[3].test(res) && c[4].test(await txt(p.locator(".tr-mark"))), f + " ← «" + c[0] + "»: " + res);
+    eq([await p.locator(".r.suggested").getAttribute("data-rate"), await p.locator("[data-rate]").count(), await p.locator("[data-rerate], #typedNext").count()], [c[2], 4, 0], "se sugiere «" + c[2] + "» y las cuatro notas están ahí para elegir");
+    eq((await stored(p)).log.length, k, "no se valora nada hasta que eliges");
+    await p.click(".r.suggested"); await p.waitForFunction(() => !document.querySelector("[data-rate]"));
   }
-  const d = await stored(p); eq(d.log.map((r) => r[2]), [2, 3, 2, 1], "lo valorado queda guardado con esas notas (Difícil, Bien, Difícil, Otra vez)");
-  ok(await p.locator("#typedIn").count() === 1 && await p.locator("#typedIn").inputValue() === "", "la siguiente tarjeta trae el campo vacío");
-  await p.fill("#typedIn", "abc"); await p.evaluate(() => window.dispatchEvent(new HashChangeEvent("hashchange")));
-  eq(await p.inputValue("#typedIn"), "abc", "si la página se vuelve a dibujar mientras escribes (cambio de ventana…), lo escrito no se pierde");
-  await p.click("#typedSkip"); ok(await p.locator(".typed-res").count() === 0 && await p.locator(".r.suggested").count() === 0, "«No lo sé» la muestra sin corregir ni sugerir nota");
-  await p.click('[data-rate="Again"]'); await p.waitForFunction(() => !document.querySelector("[data-rate]"));
-  await p.click('.seg-btn[data-mode="sentence"]'); ok(await p.locator("#show").count() === 1 && await p.locator("#typedIn").count() === 0, "en Frases no se escribe: sigue «Mostrar respuesta»");
-  await p.click('.tab[data-tab="actividad"]'); await p.click("#typeSw");
-  await study(p); ok(await p.locator("#show").count() === 1, "apagado el modo, vuelve «Mostrar respuesta»");
+  eq((await stored(p)).log.map((r) => r[2]), [2, 4, 2, 1], "lo valorado queda guardado con las notas sugeridas (Difícil, Fácil, Difícil, Otra vez)");
+  await p.click("#typedSkip");
+  eq([await p.locator(".typed-res.is-bad .tr-time").innerText(), await p.locator(".typed-res .tr-fix, .typed-res .typed-diff").count(), await p.locator(".r.suggested").getAttribute("data-rate")], ["sin respuesta", 0, "Again"], "«No lo sé» la muestra sin corregir y sugiere «Otra vez»");
+  await p.click('[data-rate="Hard"]'); await p.waitForFunction(() => !document.querySelector("[data-rate]"));
+  eq((await stored(p)).log.map((r) => r[2]), [2, 4, 2, 1, 2], "se puede elegir otra nota distinta de la sugerida (aquí «Difícil»)");
+  noErrors(p);
+});
+
+test("Escribir la respuesta · la nota sola depende del tiempo y se cambia sin salir de la tarjeta", async () => {
+  // Acertando: rápido → Fácil, normal → Bien, muy lento → Difícil. Los segundos que valen son una base más un tanto por carácter (con 9 caracteres: hasta 7,9 s es rápido y hasta 21,5 s normal)
+  const resp = { "la manzana": "der Apfel", "el gato": "der Kater", "la calle": "die Straße", "la ciudad": "die Stadt", "el niño": "das Kind" };
+  const p = await open({ now: [2026, 3, 5, 12, 0, 0], prefs: { "vocabulando:type": "1" }, seed: { de: lib() } }); await study(p);
+  const caso = async (hora, nota, porque) => {
+    const f = await front(p); if (hora) await at(p, hora);
+    await p.fill("#typedIn", resp[f]); await p.keyboard.press("Enter"); await p.waitForSelector("#typedNext:not([disabled])");
+    eq([await p.locator(".r.is-sel").getAttribute("data-rerate"), await txt(p.locator(".typed-cap"))], [nota, porque], f + " ← «" + resp[f] + "» " + (hora ? "tras unos segundos" : "al instante"));
+  };
+  await caso(null, "Easy", "Correcto y rápido"); await siguiente(p);
+  await caso("2026-03-05 12:00:12", "Good", "Correcto"); await siguiente(p);
+  await caso("2026-03-05 12:01:00", "Hard", "Correcto, pero lento");
+  eq((await stored(p)).log.map((r) => r[2]), [4, 3, 2], "queda guardado Fácil, Bien y Difícil");
+  // cambiar la nota que se dio sola: con el botón de otra nota, o con las teclas J K L Ñ. Se deshace ese repaso y se guarda con la nueva (no se cuenta dos veces)
+  await p.click('[data-rerate="Good"]'); await p.waitForFunction(() => document.querySelector(".typed-cap").textContent === "Valoración cambiada a mano");
+  eq([await p.locator(".r.is-sel").getAttribute("data-rerate"), (await stored(p)).log.map((r) => r[2]), (await stored(p)).stats.reviewsTotal], ["Good", [4, 3, 3], 3], "con el botón «Bien»: la tarjeta sigue ahí, con la nota nueva y sin repasos de más");
+  await p.keyboard.press("k"); await p.waitForFunction(() => document.querySelector(".r.is-sel").dataset.rerate === "Hard");
+  eq([(await stored(p)).log.map((r) => r[2]), (await stored(p)).stats.reviewsTotal], [[4, 3, 2], 3], "con la tecla K: «Difícil»");
+  await p.click('[data-rerate="Hard"]');
+  eq((await stored(p)).log.map((r) => r[2]), [4, 3, 2], "pulsar la nota que ya tiene no hace nada");
+  await siguiente(p);
+  // el interruptor de los ajustes de Estudiar la apaga: la siguiente respuesta ya no se valora sola, solo se sugiere la nota
+  await ajustes(p); eq(await p.locator("#autoRateSw").getAttribute("aria-checked"), "true", "«Valorar sola la respuesta escrita» viene encendido");
+  await p.click("#autoRateSw");
+  eq([await p.locator("#autoRateSw").getAttribute("aria-checked"), await p.evaluate(() => localStorage.getItem("vocabulando:autoRate"))], ["false", "0"], "al apagarlo se recuerda");
+  const g = await front(p); await p.fill("#typedIn", resp[g]); await p.keyboard.press("Enter"); await p.waitForSelector(".r.suggested");
+  eq([await p.locator("#typedNext").count(), await p.locator("[data-rate]").count(), (await stored(p)).log.length], [0, 4, 3], "ya no pasa sola: se ofrecen las cuatro notas y no se guarda nada hasta que eliges");
   noErrors(p);
 });
 
@@ -540,24 +613,24 @@ test("Hueco · se tapa la palabra de la ficha en tu frase y se escribe con la fo
   eq(await p.locator(".seg-btn").allInnerTexts(), ["Palabras", "Frases", "Hueco"], "con el modo activado aparece la pestaña «Hueco»");
   await p.click('.seg-btn[data-mode="cloze"]');
   ok(/0 por repasar 3 nuevas hoy/.test(await txt(p.locator(".stats"))), "solo 3 frases valen (la que no lleva la palabra se descarta): " + await txt(p.locator(".stats")));
-  const casos = { "Me como una manzana": ["Apfel", "ok", "Good", "Ich esse einen", "gern", /Correcto/], "Los gatos duermen mucho": ["Katze", "near", "Hard", "Die", "schlafen viel", /forma que pide la frase \(Katzen\)/], "La calle es larga": ["strasse", "near", "Hard", "Die", "ist lang", /mayúsculas y acentos \(Straße\)/] };
-  const rating = {};
+  // con la valoración automática: acierto inmediato → Fácil; casi (otra forma, acentos) → Difícil, y se dice qué debía ser
+  const casos = { "Me como una manzana": ["Apfel", "ok", "Easy", "Ich esse einen", "gern", /✓/], "Los gatos duermen mucho": ["Katze", "near", "Hard", "Die", "schlafen viel", /Debería ser Katzen · ojo con la forma que pide la frase/], "La calle es larga": ["strasse", "near", "Hard", "Die", "ist lang", /Debería ser Straße · revisa mayúsculas y acentos/] };
   for (let k = 0; k < 3; k++) {
     const es = await hint(p), c = casos[es];
     const fr = await p.locator(".k-cloze").evaluate((e) => ({ t: e.innerText.replace(/\s+/g, " ").trim(), blank: !!e.querySelector(".cloze-blank") }));
     ok(fr.blank && !/Apfel|Katzen|Straße/.test(fr.t) && fr.t.startsWith(c[3]) && fr.t.endsWith(c[4]), "«" + es + "» → «" + fr.t + "» (hueco en lugar de la palabra)");
-    await typeInto(p, c[0]);
-    ok(await p.locator(".typed-res." + c[1]).count() === 1 && c[5].test(await txt(p.locator(".typed-res"))), c[0] + " → " + c[1] + ": " + await txt(p.locator(".typed-res")));
-    eq(await p.locator(".r.suggested").getAttribute("data-rate"), c[2], "se sugiere «" + c[2] + "»");
+    await typeInto(p, c[0]); await p.waitForSelector("#typedNext:not([disabled])");
+    ok(await p.locator(".typed-res.is-" + c[1]).count() === 1 && c[5].test(await txt(p.locator(".typed-res"))), c[0] + " → " + c[1] + ": " + await txt(p.locator(".typed-res")));
+    eq(await p.locator(".r.is-sel").getAttribute("data-rerate"), c[2], "se valora sola «" + c[2] + "»");
     ok(/Katzen|Apfel|Straße/.test(await txt(p.locator(".k-back-sent"))), "al corregir se ve la frase entera");
-    await p.click(".r.suggested"); await p.waitForFunction(() => !document.querySelector("[data-rate]"));
+    await siguiente(p);
   }
   const d = await stored(p); eq(Object.keys(d.review).sort(), ["x0:cloze", "x1:cloze", "x2:cloze"], "cada frase tiene su propia tarjeta de hueco");
   ok(await p.locator(".done").count() === 1, "y al terminar queda «todo al día»");
   await p.click('.seg-btn[data-mode="word"]'); ok(/5 nuevas/.test(await txt(p.locator(".stats"))), "las Palabras no se ven afectadas (5)");
   await p.click('.tab[data-tab="mazo"]'); await p.click('[data-del="x0"]'); await p.click("#confirmYes"); await waitCount(p, "4 palabras");
   ok(Object.keys((await stored(p)).review).every((k) => !k.startsWith("x0:")), "al borrar la palabra desaparece también su tarjeta de hueco");
-  await p.click('.tab[data-tab="actividad"]'); await p.click("#clozeSw"); await study(p);
+  await ajustes(p); await p.click("#clozeSw"); await study(p);
   eq(await p.locator(".seg-btn").allInnerTexts(), ["Palabras", "Frases"], "apagado el modo, desaparece la pestaña");
   noErrors(p);
 });
@@ -583,18 +656,18 @@ test("Dictado · suena la frase, se escribe entera y se marca palabra por palabr
   await p.keyboard.press("p"); eq((await spoken()).length, antes + 3, "y la tecla P");
   const fr = await txt(p.locator(".karte")); ok(!/Apfel|Katzen|Straße|Wort/.test(fr), "antes de corregir no se ve la frase: «" + fr + "»");
   const mut = { 0: (t) => t.replace(/[.,!?]/g, "").replace(/^./, (c) => c.toLowerCase()), 1: (t) => t.replace(/Katzen|Apfel|Straße|Wort/, (w) => w.toLowerCase()), 2: (t) => t.replace(/(lang|viel|gern|Wort)$/, "kurz"), 3: () => "una frase que no tiene nada que ver" };
-  const exp = [["ok", "Good"], ["near", "Hard"], ["near", "Hard"], ["bad", "Again"]];
+  const exp = [["ok", "Easy"], ["near", "Hard"], ["near", "Hard"], ["bad", "Again"]]; // con la valoración automática: acierto inmediato → Fácil
   for (let k = 0; k < 4; k++) {
-    const sent = await oida(); await p.fill("#typedIn", mut[k](sent)); await p.keyboard.press("Enter"); await p.waitForSelector(".typed-res");
-    ok(await p.locator(".typed-res." + exp[k][0]).count() === 1, "«" + mut[k](sent) + "» → " + exp[k][0] + " (" + await txt(p.locator(".typed-res")) + ")");
-    eq(await p.locator(".r.suggested").getAttribute("data-rate"), exp[k][1], "se sugiere «" + exp[k][1] + "»");
+    const sent = await oida(); await p.fill("#typedIn", mut[k](sent)); await p.keyboard.press("Enter"); await p.waitForSelector("#typedNext:not([disabled])");
+    ok(await p.locator(".typed-res.is-" + exp[k][0]).count() === 1, "«" + mut[k](sent) + "» → " + exp[k][0] + " (" + await txt(p.locator(".typed-res")) + ")");
+    eq(await p.locator(".r.is-sel").getAttribute("data-rerate"), exp[k][1], "se valora sola «" + exp[k][1] + "»");
     if (k === 1) ok(await p.locator(".dd-acc").count() >= 1, "lo que solo falla en mayúscula o acento se subraya aparte");
     if (k === 2) ok(await p.locator(".dd-bad").count() === 1, "la palabra que falla se marca");
-    await p.click(".r.suggested"); await p.waitForFunction(() => !document.querySelector("[data-rate]"));
+    await siguiente(p);
   }
   eq(Object.keys((await stored(p)).review).sort(), ["x0:dict", "x1:dict", "x2:dict", "x4:dict"], "cada frase tiene su tarjeta de dictado");
   noErrors(p);
-  const q = await open({ prefs: { "vocabulando:dict": "1" }, seed: { de: frases() } }); await q.click('.tab[data-tab="actividad"]');
+  const q = await open({ prefs: { "vocabulando:dict": "1" }, seed: { de: frases() } }); await ajustes(q);
   eq([await q.locator("#dictSw").count(), await q.locator('.tab[data-tab="estudiar"]').count()], [0, 1], "sin voz en el navegador no se ofrece el dictado");
   await study(q); eq(await q.locator(".seg-btn").allInnerTexts(), ["Palabras", "Frases"], "ni aparece la pestaña aunque estuviera activado");
   noErrors(q);
@@ -777,7 +850,9 @@ test("Nuevas · límites separados de palabras y de frases, a la vista en Estudi
   const p = await open({ seed: { de: await freshReviewDeck(50) } });
   await p.waitForSelector(".deck-list");
   eq((await study(p)).stats, "0 por repasar 20 nuevas hoy 30 en espera", "palabras: por defecto 20 al día");
-  eq([await p.inputValue("#newWords"), await p.inputValue("#newSents")], ["20", "10"], "los dos selectores están en Estudiar (20 palabras, 10 frases)");
+  eq(await p.locator("#newWords").count(), 0, "los límites están plegados tras el engranaje de ajustes");
+  await ajustes(p);
+  eq([await p.inputValue("#newWords"), await p.inputValue("#newSents")], ["20", "10"], "los dos selectores están en los ajustes de Estudiar (20 palabras, 10 frases)");
   await p.click('.seg-btn[data-mode="sentence"]');
   eq(await txt(p.locator(".stats")), "0 por repasar 10 nuevas hoy 40 en espera", "frases: por defecto 10 al día");
   await p.selectOption("#newSents", "5");
@@ -788,7 +863,7 @@ test("Nuevas · límites separados de palabras y de frases, a la vista en Estudi
   await p.selectOption("#newWords", "0");
   eq(await txt(p.locator("#toast")), "Sin límite de palabras nuevas", "aviso al quitar el de palabras");
   eq(await txt(p.locator(".stats")), "0 por repasar 50 nuevas", "sin límite: se ofrecen las 50 y no hay «en espera»");
-  await p.reload(); await p.waitForSelector("#view"); await study(p);
+  await p.reload(); await p.waitForSelector("#view"); await ajustes(p);
   eq([await p.inputValue("#newWords"), await p.inputValue("#newSents")], ["0", "5"], "los dos se recuerdan al recargar");
   await p.click('.tab[data-tab="actividad"]');
   eq(await p.locator("#newPerDay").count(), 0, "en Actividad ya no hay un selector duplicado");
@@ -809,10 +884,10 @@ test("Nuevas · el tope de frases se aplica a las frases y no a las palabras", a
 
 test("Nuevas · el ajuste único de la versión anterior se conserva en los dos límites", async () => {
   const p = await open({ prefs: { "vocabulando:newPerDay": "15" }, seed: { de: await freshReviewDeck(40) } });
-  await p.waitForSelector(".deck-list"); await study(p);
+  await p.waitForSelector(".deck-list"); await ajustes(p);
   eq([await p.inputValue("#newWords"), await p.inputValue("#newSents")], ["15", "15"], "palabras y frases parten de los 15 que había elegido");
   const q = await open({ prefs: { "vocabulando:newWords": "25" }, seed: { de: await freshReviewDeck(40) } });
-  await q.waitForSelector(".deck-list"); await study(q);
+  await q.waitForSelector(".deck-list"); await ajustes(q);
   eq(await q.inputValue("#newWords"), "25", "un valor que no está en la lista (25) también se muestra");
   noErrors(p); noErrors(q);
 });
@@ -856,7 +931,9 @@ test("Deshacer · la pila es de cada idioma y se niega si la tarjeta cambió (ca
   await study(p); await rateOnce(p, "Good");
   eq(await p.locator("#undoBtn").count(), 1, "hay «Deshacer»");
   await p.evaluate(() => { location.hash = "#fr"; }); await p.waitForTimeout(300);
-  await p.evaluate(() => { location.hash = "#de"; }); await countIs(p, 20);
+  await p.evaluate(() => { location.hash = "#de"; });
+  // al cambiar de idioma se conserva la pestaña (aquí, Estudiar), que no tiene el contador de palabras: se pasa a Crear para esperar a que carguen las 20
+  await p.waitForFunction(() => document.getElementById("langBtn").textContent.trim() === "DE"); await p.click('.tab[data-tab="crear"]'); await countIs(p, 20);
   await study(p); eq(await p.locator("#undoBtn").count(), 0, "al cambiar de idioma y volver, la pila está vacía");
   await rateOnce(p, "Good");
   const f = JSON.parse(await folderFile(p, "aleman.json")), key = Object.keys(f.review).pop();
@@ -945,7 +1022,7 @@ test("Inversa · del idioma al español, con su propio contador y sin dejar rest
   await p.click('.seg-btn[data-mode="word"]'); eq(await txt(p.locator(".stats")), "0 por repasar 20 nuevas hoy 10 en espera ↶ Deshacer", "el modo Palabras no se ve afectado");
   await p.click('.tab[data-tab="mazo"]'); await p.click('[data-del="id000000"]'); await p.click("#confirmYes"); await p.waitForFunction(() => document.getElementById("deckCount").textContent === "29 palabras");
   eq(Object.keys((await stored(p)).review).filter((k) => k.startsWith("id000000")), [], "al borrar la palabra desaparece también su tarjeta inversa");
-  await p.click('.tab[data-tab="actividad"]'); await p.click("#revSw"); await study(p);
+  await ajustes(p); await p.click("#revSw"); await study(p);
   eq(await p.locator(".seg-btn").allInnerTexts(), ["Palabras", "Frases"], "al apagarla desaparece la pestaña");
   noErrors(p);
 });
@@ -986,6 +1063,7 @@ test("Pronunciación · sin voz europea se puede permitir cualquier otra; Activi
   const p = await open({ lang: "pt", speech: voces, seed: { pt: bucket("pt", [{ esWord: "la casa", deWord: "a casa", esSent: "La casa es grande", deSent: "A casa é grande" }]) }, prefs: { "vocabulando:dict": "1" } });
   await mazo(p); eq(await p.evaluate(() => document.body.classList.contains("tts-on")), false, "con solo una voz de Brasil, el portugués no ofrece audio");
   await study(p); eq(await p.locator(".seg-btn").allInnerTexts(), ["Palabras", "Frases"], "ni el dictado, aunque esté activado");
+  await ajustes(p); ok(/no hay botones de pronunciación/.test(await txt(p.locator("#studySet"))), "los ajustes de Estudiar explican por qué no hay botones");
   await p.click('.tab[data-tab="actividad"]');
   const fila = (n) => ipaTxt(p.locator(".voice-list li", { hasText: n }));
   const portugues = await fila("Portugués");
@@ -993,7 +1071,7 @@ test("Pronunciación · sin voz europea se puede permitir cualquier otra; Activi
   ok(/✓/.test(await fila("Francés")) && /voz fr-FR/.test(await fila("Francés")), "francés: «" + await fila("Francés") + "»");
   ok(/solo hay: en-US/.test(await fila("Inglés")), "inglés: «" + await fila("Inglés") + "»");
   ok(/sin voz europea/.test(await fila("Italiano")) && !/solo hay/.test(await fila("Italiano")), "italiano: sin ninguna voz");
-  ok(/no hay botones de pronunciación/.test(await txt(p.locator(".panel", { hasText: "Estudio" }).first())) && /Agregar voces/.test(await txt(p.locator(".panel", { hasText: "Voces" }).first())) && /Mac: Ajustes del Sistema › Accesibilidad › Contenido leído/.test(await txt(p.locator(".panel", { hasText: "Voces" }).first())), "explica por qué no hay botones y cómo instalar una voz");
+  ok(/Agregar voces/.test(await txt(p.locator(".panel", { hasText: "Voces" }).first())) && /Mac: Ajustes del Sistema › Accesibilidad › Contenido leído/.test(await txt(p.locator(".panel", { hasText: "Voces" }).first())), "Actividad explica cómo instalar una voz");
   eq(await p.locator("#anyVoiceSw").getAttribute("aria-checked"), "false", "el interruptor «usar la que haya» viene apagado");
   await p.click("#anyVoiceSw");
   ok(/⚠/.test(await fila("Portugués")) && /no es europea/.test(await fila("Portugués")), "al permitirlo, el portugués usa la de Brasil y lo dice: «" + await fila("Portugués") + "»");
@@ -1018,7 +1096,7 @@ test("Pronunciación · botones, atajo P, audio automático y limpieza del texto
   await p.click("#show"); ok(await p.locator(".karte .say").isVisible(), "tras mostrarla aparece el botón");
   await p.click(".karte .say"); sp = await p.evaluate(() => window.__spoken); eq(sp[1].text, "der Wort0", "pronuncia la respuesta");
   await p.keyboard.press("p"); eq((await p.evaluate(() => window.__spoken)).length, 3, "el atajo P también");
-  await p.click('.tab[data-tab="actividad"]'); await p.click("#autoSpeakSw");
+  await ajustes(p); await p.click("#autoSpeakSw");
   await study(p); await p.click("#show"); sp = await p.evaluate(() => window.__spoken);
   eq([sp.length, sp[3].text], [4, "der Wort0"], "con «Pronunciar al mostrar la respuesta» habla al mostrarla");
   // texto con alternativas y paréntesis
@@ -1033,9 +1111,11 @@ test("Pronunciación · sin voz para el idioma no se ofrece nada", async () => {
   await p.waitForSelector(".deck-list");
   ok(!(await p.evaluate(() => document.body.classList.contains("tts-on"))), "no hay voz para el polaco: sin botones");
   eq(await p.locator("li.row").first().locator(".say").isVisible(), false, "las filas no muestran el botón");
-  await p.click('.tab[data-tab="actividad"]');
+  await ajustes(p); // los interruptores de audio están en los ajustes de Estudiar; las voces, en Actividad
   eq(await p.locator("#autoSpeakSw").count(), 0, "no hay interruptor de audio automático");
-  ok((await txt(p.locator("#view"))).includes("no tiene una voz"), "se explica por qué");
+  ok((await txt(p.locator("#studySet"))).includes("no tiene una voz"), "se explica por qué");
+  await p.click('.tab[data-tab="actividad"]');
+  ok(/sin voz europea/.test(await ipaTxt(p.locator(".voice-list li", { hasText: "Polaco" }))), "y Actividad lo confirma en la lista de voces");
   noErrors(p);
 });
 
@@ -1206,17 +1286,20 @@ test("Web · manifiesto, service worker y funcionamiento sin conexión", async (
   try {
     await p.reload(); await p.waitForSelector("#view");
     eq(await p.title(), "Vocabulando · Alemán", "con el servidor apagado, la app se abre desde la copia");
-    await p.waitForSelector(".deck-list"); eq(await txt(p.locator(".deck-count")), "20 palabras", "y sus datos siguen ahí");
+    await p.click('.tab[data-tab="crear"]'); await p.waitForSelector(".deck-list"); eq(await txt(p.locator(".deck-count")), "20 palabras", "y sus datos siguen ahí"); // tras recargar la app abre Estudiar, no Crear
   } finally { await startServer(); }
   noErrors(p);
 });
 
 test("Ayuda · explica las novedades y el aviso de iPad", async () => {
   const p = await open({ noPicker: true, seed: newDeck("de", 3, false) }); await p.waitForSelector(".deck-list");
-  ok((await txt(p.locator(".databar:visible").first())).includes("Añadir a pantalla de inicio"), "sin carpeta (iPad/Safari) el aviso recomienda añadir la web a la pantalla de inicio");
+  // El aviso ya no da consejos de instalación: dice qué pasa con los datos y ofrece cargar y guardar mazos a mano. El consejo de «Añadir a pantalla de inicio» vive en la ayuda
+  const aviso = await txt(p.locator(".databar:visible").first());
+  ok(aviso.includes("Este navegador no puede guardar en una carpeta") && aviso.includes("Aún no has guardado ninguna copia"), "sin carpeta (iPad/Safari) el aviso explica que los datos se quedan en el navegador y que aún no hay copia: «" + aviso + "»");
+  eq(await p.locator(".databar:visible").first().locator("[data-act]").evaluateAll((e) => e.map((b) => b.dataset.act)), ["load-files", "save-all", "bar-off"], "y ofrece cargar mazos, guardar una copia y cerrar el aviso");
   await p.locator(".js-info:visible").first().click(); await p.waitForSelector(".info-body");
   const t = await txt(p.locator(".info-body"));
-  for (const k of ["Palabras y frases nuevas por día", "Z para deshacer", "Pronunciación", "las 4:00", "Intro equivale a «No lo sé»", "En Safari (Mac, iPad) y en el móvil", "Añadir al Dock", "importar listas"]) ok(t.includes(k), "la ayuda menciona «" + k + "»");
+  for (const k of ["Palabras y frases nuevas por día", "Z para deshacer", "Pronunciación", "las 4:00", "Intro equivale a «No lo sé»", "En Safari (Mac, iPad) y en el móvil", "Añadir a pantalla de inicio", "Añadir al Dock", "importar listas"]) ok(t.includes(k), "la ayuda menciona «" + k + "»");
   noErrors(p);
 });
 
@@ -1224,13 +1307,14 @@ test("Ayuda · explica las novedades y el aviso de iPad", async () => {
 // =====================================================================================================================
 // CAMBIAR DE IDIOMA: desplegable sobre el propio botón
 // =====================================================================================================================
-test("Idioma · el botón despliega los 9 idiomas y se elige ahí mismo, sin pasar por la pantalla inicial", async () => {
+test("Idioma · el botón despliega los 10 idiomas (con Aweruk) y se elige ahí mismo, sin pasar por la pantalla inicial", async () => {
   const p = await open({ lang: "pl", seed: { ...newDeck("pl", 30, false), ...newDeck("de", 12, false) } });
   await p.waitForSelector(".deck-list");
   eq(await p.locator("#langMenu").isHidden(), true, "cerrado al principio");
   await p.click("#langBtn");
   ok(await p.locator("#langMenu").isVisible() && (await p.locator("#langBtn").getAttribute("aria-expanded")) === "true", "al pulsar el botón se despliega el menú");
-  eq(await p.locator(".lang-opt").count(), 9, "con los 9 idiomas");
+  eq(await p.locator(".lang-opt").count(), 10, "con los 10 idiomas");
+  eq(await p.locator(".lang-opt").evaluateAll((e) => e.map((x) => x.dataset.lang)), ["fr", "it", "pt", "no", "ca", "pl", "en", "de", "aw", "el"], "en el orden del selector, con Aweruk entre el alemán y el griego");
   eq(await p.locator('.lang-opt[aria-selected="true"]').getAttribute("data-lang"), "pl", "el actual va marcado");
   ok(await p.evaluate(() => { const r = document.getElementById("langMenu").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }), "el menú cabe en la pantalla");
   await p.click('.lang-opt[data-lang="de"]'); await countIs(p, 12);
@@ -1247,7 +1331,8 @@ test("Idioma · se cierra con Escape y al pulsar fuera, y se maneja con el tecla
   eq(await p.locator("#langMenu").isHidden(), true, "pulsar fuera lo cierra");
   await p.click("#langBtn");
   eq(await p.evaluate(() => document.activeElement.dataset.lang), "de", "al abrir, el foco está en el idioma actual");
-  await p.keyboard.press("ArrowDown"); eq(await p.evaluate(() => document.activeElement.dataset.lang), "el", "flecha abajo pasa al siguiente");
+  await p.keyboard.press("ArrowDown"); eq(await p.evaluate(() => document.activeElement.dataset.lang), "aw", "flecha abajo pasa al siguiente (Aweruk, que va entre el alemán y el griego)");
+  await p.keyboard.press("ArrowDown"); eq(await p.evaluate(() => document.activeElement.dataset.lang), "el", "y otra vez, al griego");
   await p.keyboard.press("Enter"); await p.waitForFunction(() => location.hash === "#el");
   ok(true, "Intro lo elige: se abre el griego");
   await p.click(".brand-mark"); await p.waitForFunction(() => !document.getElementById("picker").hidden);
@@ -1269,23 +1354,23 @@ test("Cambio de web · desplegable con el logo de cada app, en la pantalla de id
   eq(await chip().locator("svg.applogo").count(), 1, "el botón lleva el logo de esta web");
   await chip().click();
   ok(await menu().isVisible() && (await chip().getAttribute("aria-expanded")) === "true", "al pulsarlo se despliega");
-  eq(await menu().locator(".appnm").allInnerTexts(), ["Vocabulando", "Conjugario", "Declinario"], "tres opciones, en este orden");
-  eq(await menu().locator(".appopt > svg.applogo").count(), 3, "cada opción empieza por su logo");
-  eq(await menu().evaluate((m) => new Set([...m.querySelectorAll(".appopt > svg.applogo path")].map((x) => x.getAttribute("d"))).size), 3, "y los tres logos son distintos");
+  eq(await menu().locator(".appnm").allInnerTexts(), ["Vocabulando", "Conjugario", "Declinario", "Mundario"], "cuatro opciones, en este orden");
+  eq(await menu().locator(".appopt > svg.applogo").count(), 4, "cada opción empieza por su logo");
+  eq(await menu().evaluate((m) => new Set([...m.querySelectorAll(".appopt > svg.applogo path")].map((x) => x.getAttribute("d"))).size), 4, "y los cuatro logos son distintos");
   eq(await menu().evaluate((m) => [...m.querySelectorAll(".appopt")].map((o) => o.tagName + ":" + (o.getAttribute("aria-current") || o.getAttribute("href")))),
-    ["SPAN:page", "A:../Conjugario/index.html", "A:../Declinario/index.html"], "los otros dos son enlaces (sin idioma, porque no hay ninguno abierto); esta web va marcada y no es un enlace");
+    ["SPAN:page", "A:../Conjugario/index.html", "A:../Declinario/index.html", "A:../Mundario/index.html"], "las otras tres son enlaces (sin idioma, porque no hay ninguno abierto); esta web va marcada y no es un enlace");
   eq(await p.evaluate(() => { const m = document.querySelector(".pick-btns .appmenu").getBoundingClientRect(); return [m.left >= 0, m.right <= innerWidth]; }), [true, true], "la lista cabe en la pantalla");
   await p.keyboard.press("Escape"); ok(await menu().count() === 0 && await p.evaluate(() => document.activeElement.classList.contains("appchip")), "Escape la cierra y devuelve el foco al botón");
   await chip().click(); await p.mouse.click(5, 5); eq(await menu().count(), 0, "pulsar fuera la cierra");
   await chip().click(); eq(await p.evaluate(() => document.activeElement.dataset.app), "conjugario", "al abrir, el foco está en la primera web distinta de esta");
-  await p.keyboard.press("ArrowUp"); await p.keyboard.press("ArrowUp"); eq(await p.evaluate(() => document.activeElement.dataset.app), "declinario", "con el teclado, las flechas dan la vuelta");
+  await p.keyboard.press("ArrowUp"); await p.keyboard.press("ArrowUp"); eq(await p.evaluate(() => document.activeElement.dataset.app), "mundario", "con el teclado, las flechas dan la vuelta (de la primera a la última)");
   await p.keyboard.press("Escape");
   // dentro de un idioma: otro botón (el de la cabecera) y el idioma viaja en el enlace
   await p.evaluate(() => { location.hash = "#it"; });
   await p.waitForSelector("#app:not([hidden])");
   eq([await chip().count(), await p.locator(".pick-btns .appchip").isVisible()], [1, false], "dentro de un idioma solo se ve el de la cabecera");
   await chip().click();
-  eq(await menu().evaluate((m) => [...m.querySelectorAll(".appopt[href]")].map((a) => a.getAttribute("href"))), ["../Conjugario/index.html#it", "../Declinario/index.html#it"], "los enlaces llevan el idioma abierto");
+  eq(await menu().evaluate((m) => [...m.querySelectorAll(".appopt[href]")].map((a) => a.getAttribute("href"))), ["../Conjugario/index.html#it", "../Declinario/index.html#it", "../Mundario/index.html#it"], "los enlaces llevan el idioma abierto");
   // convive con el desplegable de idiomas
   await p.click("#langBtn");
   ok(await menu().count() === 0 && await p.locator("#langMenu").isVisible(), "abrir la lista de idiomas cierra la de webs");
@@ -1298,7 +1383,7 @@ test("Cambio de web · desplegable con el logo de cada app, en la pantalla de id
   eq(await p.evaluate(() => localStorage.getItem("idiomas:theme")), th, "al pulsar un enlace, la otra web se abre con el tema que tienes aquí (" + th + ")");
   // la ayuda lo explica solo cuando el botón existe
   await p.locator(".js-info:visible").first().click(); await p.waitForSelector(".info-body");
-  ok(/Conjugario \([^)]*\) o a Declinario/.test(await txt(p.locator("#infoOverlay"))), "la ayuda explica el botón del logo");
+  ok(/Conjugario \([^)]*\), a Declinario \([^)]*\) o a Mundario \([^)]*\)/.test(await txt(p.locator("#infoOverlay"))), "la ayuda explica el botón del logo y nombra las otras tres webs");
   noErrors(p); noErrors(h);
 });
 
@@ -1337,14 +1422,14 @@ const opciones = (p) => p.locator("#impMenu .imp-opt").evaluateAll((l) => l.map(
 
 test("Importar · el «+» sale en Mazo y en Estudiar, a la izquierda de los botones fijos, y solo si queda algún idioma sin la palabra", async () => {
   const p = await open({ seed: impSeed() }); await mazo(p);
-  eq(await p.locator("li.row [data-imp]").count(), await p.locator("li.row").count(), "todas las filas llevan el «+» (ninguna palabra está ya en los 7 idiomas)");
+  eq(await p.locator("li.row [data-imp]").count(), await p.locator("li.row").count(), "todas las filas llevan el «+» (ninguna palabra está ya en los 8 idiomas de destino)");
   const orden = await p.locator("li.row").evaluateAll((rs) => rs.slice(0, 3).map((x) => [...x.querySelectorAll(".row-meta > *")].map((e) => e.dataset.imp !== undefined ? "importar" : e.dataset.say !== undefined ? "escuchar" : e.dataset.pause !== undefined ? "pausar" : e.dataset.edit !== undefined ? "editar" : e.dataset.del !== undefined ? "eliminar" : "otro")));
   ok(orden.every((o) => o.includes("importar") && o.indexOf("importar") < o.indexOf("escuchar") && o.indexOf("importar") < o.indexOf("pausar") && o.indexOf("pausar") < o.indexOf("editar") && o.indexOf("editar") < o.indexOf("eliminar")), "va antes de escuchar, pausar, editar y eliminar: " + JSON.stringify(orden[0]));
   eq([await p.locator('li.row [data-imp]').first().getAttribute("aria-label"), await p.locator('li.row [data-imp]').first().getAttribute("aria-haspopup")], ["Añadir a otro idioma", "menu"], "con su nombre accesible");
-  // una palabra que ya está en los otros 7 idiomas no lleva «+»
-  const todos = {}; for (const c of ["de", "fr", "it", "pt", "ca", "pl", "en", "el"]) todos[c] = bucket(c, [{ esWord: "el libro", deWord: "x" + c }, { esWord: "la mesa", deWord: "y" + c }].slice(0, c === "el" ? 1 : 2));
+  // una palabra que ya está en los otros 8 idiomas no lleva «+» (Aweruk no cuenta: su mazo es de solo lectura y no recibe entradas)
+  const todos = {}; for (const c of ["de", "fr", "it", "pt", "no", "ca", "pl", "en", "el"]) todos[c] = bucket(c, [{ esWord: "el libro", deWord: "x" + c }, { esWord: "la mesa", deWord: "y" + c }].slice(0, c === "el" ? 1 : 2));
   const q = await open({ seed: todos }); await mazo(q);
-  eq(await q.locator("li.row").evaluateAll((rs) => rs.map((x) => [x.querySelector(".row-es").innerText, !!x.querySelector("[data-imp]")])), [["la mesa", true], ["el libro", false]], "«el libro» está en los 7 idiomas: sin «+»; «la mesa» falta en griego: con «+»");
+  eq(await q.locator("li.row").evaluateAll((rs) => rs.map((x) => [x.querySelector(".row-es").innerText, !!x.querySelector("[data-imp]")])), [["la mesa", true], ["el libro", false]], "«el libro» está en los 8 idiomas: sin «+»; «la mesa» falta en griego: con «+»");
   await study(q); const lado = await q.locator(".k-tools > *").evaluateAll((l) => l.map((e) => e.className.split(" ")[0]));
   ok(lado.includes("k-pause") && (lado.includes("k-imp") ? lado.indexOf("k-imp") < lado.indexOf("k-pause") : true), "en la tarjeta de Estudiar, el «+» (si sale) va antes de pausar: " + JSON.stringify(lado));
   const r = await open({ seed: impSeed() }); await study(r);
@@ -1357,15 +1442,15 @@ test("Importar · el menú ofrece solo los idiomas donde no está, se cierra con
   const p = await open({ seed: impSeed() }); await mazo(p);
   await imp(p, "x1").click();   // «la calle»: ya está en francés (y es el idioma actual: alemán)
   ok(await p.locator("#impMenu").isVisible() && (await imp(p, "x1").getAttribute("aria-expanded")) === "true", "al pulsar el «+» se despliega el menú");
-  eq(await opciones(p), ["it", "pt", "ca", "pl", "en", "el"], "sin alemán (el actual) ni francés (ya la tiene)");
-  ok(/Añadir «la calle» a…/.test(await txt(p.locator(".imp-title"))) && await p.locator("#impMenu .flag").count() === 6, "titula con la palabra y cada idioma lleva su bandera");
+  eq(await opciones(p), ["it", "pt", "no", "ca", "pl", "en", "el"], "sin alemán (el actual), ni francés (ya la tiene), ni Aweruk (mazo de solo lectura)");
+  ok(/Añadir «la calle» a…/.test(await txt(p.locator(".imp-title"))) && await p.locator("#impMenu .flag").count() === 7, "titula con la palabra y cada idioma lleva su bandera");
   eq(await p.evaluate(() => document.activeElement.dataset.impto), "it", "el foco está en la primera opción");
   await p.keyboard.press("ArrowDown"); await p.keyboard.press("End"); eq(await p.evaluate(() => document.activeElement.dataset.impto), "el", "las flechas y Fin recorren la lista");
   await p.keyboard.press("Home"); eq(await p.evaluate(() => document.activeElement.dataset.impto), "it", "Inicio vuelve a la primera");
   await p.keyboard.press("Escape"); ok(await p.locator("#impMenu").count() === 0 && await p.evaluate(() => document.activeElement.hasAttribute("data-imp")), "Escape lo cierra y devuelve el foco al «+»");
   await imp(p, "x1").click(); await p.mouse.click(5, 5); eq(await p.locator("#impMenu").count(), 0, "pulsar fuera lo cierra");
   await imp(p, "x1").click(); await imp(p, "x1").click(); eq(await p.locator("#impMenu").count(), 0, "pulsar otra vez el «+» lo cierra");
-  await imp(p, "x0").click(); eq((await opciones(p)).length, 7, "«la estación» no está en ningún otro idioma: salen los 7");
+  await imp(p, "x0").click(); eq((await opciones(p)).length, 8, "«la estación» no está en ningún otro idioma: salen los 8");
   await imp(p, "x1").click(); ok(await p.locator("#impMenu").count() === 1 && /la calle/.test(await txt(p.locator(".imp-title"))), "abrir el de otra fila cambia de menú (no quedan dos)");
   await p.waitForTimeout(320); await p.evaluate(() => window.scrollBy(0, 40)); await p.waitForTimeout(80); eq(await p.locator("#impMenu").count(), 0, "al desplazar la página se cierra (va fijo en la pantalla)");
   noErrors(p);
@@ -1399,7 +1484,7 @@ test("Importar · desde Mazo: Crear del otro idioma sale rellena y sin guardar, 
   ok(/Guardada en Portugués/.test(await txt(p.locator("#toast"))) && /de vuelta en Alemán/.test(await txt(p.locator("#toast"))), "avisa: «" + await txt(p.locator("#toast")) + "»");
   eq([await p.locator(".tab.is-active").innerText(), await p.inputValue("#deckQ"), await p.locator("li.row").count()], ["Mazo", "a", n0], "de vuelta en Mazo, con el mismo buscador y la misma lista");
   ok(Math.abs((await p.evaluate(() => Math.round(window.scrollY))) - y0) < 4, "y en el mismo punto de la página (" + y0 + " px, ahora " + (await p.evaluate(() => Math.round(window.scrollY))) + ")");
-  await imp(p, "x0").click(); eq(await opciones(p), ["fr", "it", "ca", "pl", "en", "el"], "y ya no ofrece portugués para esa palabra");
+  await imp(p, "x0").click(); eq(await opciones(p), ["fr", "it", "no", "ca", "pl", "en", "el"], "y ya no ofrece portugués para esa palabra");
   noErrors(p);
 });
 
@@ -1491,16 +1576,17 @@ test("IPA · en Mazo: el botón va tras el altavoz y antes de pausar; se consult
   await p.click("[data-ipa]");
   await p.waitForSelector(".ipa-box .ipa-sym");
   const t = await ipaTxt(p.locator(".ipa-box"));
-  ok(/gare/.test(t) && /France/.test(t) && /\/ɡaʁ\//.test(t), "sale «gare», la etiqueta de Francia y su transcripción fonémica: «" + t + "»");
+  ok(/France/.test(t) && /\/ɡaʁ\//.test(t) && !/gare/.test(t), "sale la etiqueta de Francia y su transcripción fonémica, sin repetir la palabra (que ya está en la fila): «" + t + "»");
   ok(!/ɡɑːʁ/.test(t) && /se omiten: Quebec/.test(t), "no sale la de Quebec y avisa de que se omite");
   ok(!/ˈɡa\.re/.test(t) && !/-aʁ/.test(t) && !/ɡa\.ʁe/.test(t), "ni la de otro idioma de la misma página, ni las rimas, ni lo que haya fuera de «Pronunciation»");
-  eq(await p.locator(".ipa-src").getAttribute("href"), "https://en.wiktionary.org/wiki/gare#French", "con el enlace a la entrada del Wiktionary, en la sección del idioma");
+  eq(await p.locator(".ipa-src a").getAttribute("href"), "https://en.wiktionary.org/wiki/gare#French", "con el enlace a la entrada del Wiktionary, en la sección del idioma");
   eq([p.ipaReq, await p.locator("[data-ipa]").getAttribute("aria-expanded")], [["gare"], "true"], "una sola petición, con la palabra sin artículo");
   await p.click("[data-ipa]"); eq(await p.locator(".ipa-box").count(), 0, "al pulsar otra vez se cierra");
   await p.click("[data-ipa]"); await p.waitForSelector(".ipa-box .ipa-sym"); eq(p.ipaReq.length, 1, "y al reabrirlo no vuelve a pedir nada (se recuerda mientras la página está abierta)");
   eq(await stored(p, "fr").then((b) => Object.keys(b.deck[0]).sort()), ["createdAt", "deSent", "deWord", "esSent", "esWord", "id"], "y no se guarda nada en la entrada");
-  await p.evaluate(() => { location.hash = "#it"; }); await p.waitForFunction(() => location.hash === "#it" && document.getElementById("esWord"));
-  await p.evaluate(() => { location.hash = "#fr"; }); await p.waitForFunction(() => location.hash === "#fr" && document.getElementById("esWord")); await mazo(p);
+  // al cambiar de idioma se conserva la pestaña (Mazo): se espera al botón del idioma, no al formulario de Crear
+  await p.evaluate(() => { location.hash = "#it"; }); await p.waitForFunction(() => document.getElementById("langBtn").textContent.trim() === "IT");
+  await p.evaluate(() => { location.hash = "#fr"; }); await p.waitForFunction(() => document.getElementById("langBtn").textContent.trim() === "FR"); await mazo(p);
   eq(await p.locator(".ipa-box").count(), 0, "al cambiar de idioma y volver, lo abierto se cierra (pero lo consultado sigue recordado)");
   noErrors(p);
 });
@@ -1515,9 +1601,10 @@ test("IPA · acento europeo en cada idioma: portugués de Portugal, inglés brit
   const casos = [
     ["pt", "casa", { casa: orden }, ["Portugal", "/ˈkaː.zɐ/", "/ˈka.zɐ/"], []],
     ["fr", "vide", { vide: sinMarcado }, ["Paris", "/vid/", "se omiten: Quebec"], []],
-    ["en", "gate", { gate: envuelto }, ["UK", "/ɡeɪt/"], ["se omiten: US"]],   // con un <div> de más alrededor del contenido
+    // el inglés se muestra en SSB (el sistema de Geoff Lindsey, el de CUBE), convertido desde el RP de Wiktionary: sin etiqueta de país ni aviso de lo omitido
+    ["en", "gate", { gate: envuelto }, ["SSB", "/ˈɡɛjt/", "CUBE"], []],   // con un <div> de más alrededor del contenido
     ["pt", "o carro", { carro: pt }, ["Portugal", "/ˈka.ʁu/", "[ˈka.ʁu]"], ["se omiten: Brazil"]],
-    ["en", "water", { water: en }, ["UK", "/ˈwɔːtə/"], ["se omiten: US"]],
+    ["en", "water", { water: en }, ["SSB", "/ˈwoːtə/", "CUBE"], []],
     ["de", "der Kater", { Kater: de }, ["Germany", "/ˈkaːtɐ/"], ["se omiten: Austria, Switzerland"]]];
   for (const [code, word, pages, dentro, notas] of casos) {
     const p = await open({ lang: code, seed: { [code]: bucket(code, [{ esWord: "x", deWord: word }]) } });
@@ -1541,13 +1628,13 @@ test("IPA · si el Wiktionary solo trae una variante no europea, se muestra avis
   const t = await ipaTxt(fila("abacaxi").locator(".ipa-box"));
   ok(/sin acento europeo/.test(t) && /Brazil/.test(t) && /a\.ba\.kaˈʃi/.test(t), "solo Brasil: se muestra con el aviso «sin acento europeo»: «" + t + "»");
   await fila("gare").locator("[data-ipa]").click(); await p.waitForSelector("li.row >> text=no la tiene en portugués");
-  ok(/el Wiktionary no la tiene en portugués/.test(await ipaTxt(fila("gare").locator(".ipa-box"))), "página sin sección del idioma: lo dice");
+  ok(/Wiktionary no la tiene en portugués/.test(await ipaTxt(fila("gare").locator(".ipa-box"))), "página sin sección del idioma: lo dice");
   await fila("nada").locator("[data-ipa]").click(); await p.waitForSelector("li.row >> text=no tiene esta palabra");
-  ok(/el Wiktionary no tiene esta palabra/.test(await ipaTxt(fila("nada").locator(".ipa-box"))) && p.ipaReq.filter((x) => x === "nada").length >= 1, "página que no existe: lo dice (tras probar la otra grafía)");
+  ok(/Wiktionary no tiene esta palabra/.test(await ipaTxt(fila("nada").locator(".ipa-box"))) && p.ipaReq.filter((x) => x === "nada").length >= 1, "página que no existe: lo dice (tras probar la otra grafía)");
   // una sección del idioma sin transcripción
   const q = await open({ lang: "fr", seed: { fr: bucket("fr", [{ esWord: "x", deWord: "vide" }]) } });
   await mockWik(q, { vide: sinIpa }); await mazo(q); await q.click("[data-ipa]"); await q.waitForSelector("li.row >> text=no trae su transcripción");
-  ok(true, "una sección del idioma sin transcripción: «el Wiktionary no trae su transcripción»");
+  ok(true, "una sección del idioma sin transcripción: «Wiktionary no trae su transcripción»");
   noErrors(p); noErrors(q);
 });
 
@@ -1565,7 +1652,7 @@ test("IPA · varias formas en la palabra, y la segunda grafía (mayúscula en al
   // sin conexión: aviso y «Reintentar»
   const q = await open({ lang: "fr", seed: { fr: bucket("fr", [{ esWord: "x", deWord: "la gare" }]) } });
   await mockWik(q, { gare: wikFr(false) }, { fail: true }); await mazo(q); await q.click("[data-ipa]");
-  await q.waitForSelector(".ipa-err"); ok(/No se pudo consultar: no se pudo conectar con el Wiktionary/.test(await ipaTxt(q.locator(".ipa-box"))), "sin conexión: «" + await ipaTxt(q.locator(".ipa-box")) + "»");
+  await q.waitForSelector(".ipa-err"); ok(/No se pudo consultar: no se pudo conectar con Wiktionary/.test(await ipaTxt(q.locator(".ipa-box"))), "sin conexión: «" + await ipaTxt(q.locator(".ipa-box")) + "»");
   await q.unroute(/en\.wiktionary\.org\/w\/api\.php/); await mockWik(q, { gare: wikFr(false) });
   await q.click("[data-ipa-retry]"); await q.waitForSelector(".ipa-sym");
   ok(/\/ɡaʁ\//.test(await ipaTxt(q.locator(".ipa-box"))), "«Reintentar» vuelve a consultar y ahora sale");
