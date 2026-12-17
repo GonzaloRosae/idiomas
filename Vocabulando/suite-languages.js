@@ -234,6 +234,7 @@ window.SuiteLanguages = (() => {
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
 
   // opts.flag(código) → HTML de la bandera de una lengua de serie, tal como la pinta cada sala.
+  // opts.label → texto del botón que abre la lista (por defecto «Modificar lenguas»); opts.title → título de esa lista (el mismo por defecto).
   function mount(anchor, grid, opts = {}) {
     if (grid) observe(grid);
     const flagOf = code => {
@@ -242,7 +243,7 @@ window.SuiteLanguages = (() => {
       return (opts.flag && opts.flag(code)) || '<span class="suite-code">' + esc(code.toUpperCase()) + '</span>';
     };
     const manageBtn = document.createElement('button');
-    manageBtn.type='button'; manageBtn.className='suite-add'; manageBtn.textContent='Modificar lenguas';
+    manageBtn.type='button'; manageBtn.className='suite-add'; manageBtn.textContent=opts.label || 'Modificar lenguas';
     anchor.after(manageBtn);
 
     // ---- añadir una lengua propia ----
@@ -299,7 +300,7 @@ window.SuiteLanguages = (() => {
     function renderManage() {
       const visible = order(Object.keys(BUILT_IN));
       const off = Object.keys(BUILT_IN).concat(Array.from(stored.keys())).filter(c => hidden.has(c) && info(c));
-      manage.innerHTML = '<h2 id="suite-manage-heading">Modificar lenguas</h2>' +
+      manage.innerHTML = '<h2 id="suite-manage-heading">' + esc(opts.title || 'Modificar lenguas') + '</h2>' +
         '<p class="suite-sub">Los cambios valen para toda la suite (Vocabulando, Conjugario, Declinario, Mundario y la portada) en este navegador.</p>' +
         (visible.length ? '<ul class="suite-list">' + visible.map(c => row(c, 'remove', 'Eliminar…')).join('') + '</ul>' : '<p>No queda ninguna lengua en la suite.</p>') +
         '<button type="button" class="suite-more" data-add>+ Añadir lengua</button>' +
