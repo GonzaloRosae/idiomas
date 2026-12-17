@@ -94,21 +94,6 @@ body{
 .hero{text-align:center;padding:38px 26px 30px;margin-top:14px}
 .hero .big{font-family:var(--display);font-weight:600;font-size:38px;line-height:1.15;margin:0 0 10px}
 .hero .lead{margin:0 auto 22px;color:var(--ink-soft);font-size:15px;max-width:60ch}
-.pick{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px;margin:0 auto 6px}
-.pick-l{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-soft)}
-.chips{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-.lchip{display:inline-flex;align-items:center;gap:8px;border:var(--bd-s);border-radius:999px;background:var(--paper);color:var(--ink);
-  font-family:var(--text);font-weight:700;font-size:13.5px;padding:7px 14px 7px 9px;cursor:pointer;box-shadow:var(--sh-s);
-  transition:transform .12s,box-shadow .12s,background .12s}
-.lchip.all{padding-left:14px}
-.lchip .code{font-family:var(--mono);font-weight:500;font-size:12px;letter-spacing:.06em}
-.lchip .flag{width:24px;height:16px;flex:none;border:0;border-radius:3px;box-shadow:0 0 0 1px rgba(40,14,22,.2);display:block}
-.lchip[aria-pressed="true"]{background:var(--sky)}
-:root[data-theme="dark"] .lchip[aria-pressed="true"]{--ink:#33121A;color:var(--ink)}
-@media (hover:hover){.lchip:hover{transform:translate(-2px,-2px);box-shadow:var(--sh)}}
-.lchip:active{transform:translate(2px,2px);box-shadow:var(--sh-xs)}
-.lchip:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
-.hint{min-height:20px;margin:10px 0 22px;font-size:13px;color:var(--ink-soft)}
 .apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;text-align:left}
 .app{
   display:grid;grid-template-columns:auto 1fr;gap:4px 18px;align-items:center;
@@ -125,6 +110,12 @@ body{
 .app .tags{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .tag{font-family:var(--mono);font-size:11.5px;border:var(--bd-s);border-radius:999px;padding:4px 11px;background:var(--foam);box-shadow:var(--sh-xs);white-space:nowrap}
 .app .go{grid-column:1 / -1;justify-self:end;margin-top:6px;font-family:var(--display);font-weight:600;font-size:15px;color:var(--deep)}
+.more{display:flex;justify-content:center;margin-top:26px}
+.more .suite-add{margin:0;font-family:var(--text);font-weight:700;font-size:13.5px;border:var(--bd-s);border-radius:999px;padding:8px 18px;background:var(--paper);color:var(--ink);
+  box-shadow:var(--sh-s);transition:transform .12s,box-shadow .12s}
+@media (hover:hover){.more .suite-add:hover{transform:translate(-2px,-2px);box-shadow:var(--sh)}}
+.more .suite-add:active{transform:translate(2px,2px);box-shadow:var(--sh-xs)}
+.more .suite-add:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
 footer{margin-top:26px;font-family:var(--mono);font-size:11.5px;color:var(--ink-soft);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 @media (max-width:760px){
   .hero{padding:26px 16px 22px}
@@ -132,7 +123,7 @@ footer{margin-top:26px;font-family:var(--mono);font-size:11.5px;color:var(--ink-
   .apps{grid-template-columns:1fr}
   .app .nm{font-size:25px}
 }
-@media (prefers-reduced-motion:reduce){.app,.lchip,.themebtn{transition:none}}
+@media (prefers-reduced-motion:reduce){.app,.themebtn,.more .suite-add{transition:none}}
 </style>
 <link rel="stylesheet" href="Vocabulando/suite-languages.css">
 <script src="Vocabulando/suite-languages.js"></script>
@@ -154,32 +145,27 @@ footer{margin-top:26px;font-family:var(--mono);font-size:11.5px;color:var(--ink-
   <main>
     <section class="card hero">
       <h2 class="big">¿Qué quieres practicar?</h2>
-      <p class="lead">Elige una lengua para abrir cualquiera de las cuatro aplicaciones en ese idioma.</p>
-      <div class="pick" role="group" aria-label="Idioma con el que abrir las webs">
-        <span class="pick-l">Abrir en</span>
-        <div class="chips" id="chips"></div>
-      </div>
-      <p class="hint" id="hint" aria-live="polite"></p>
+      <p class="lead">Elige una aplicación. Dentro de ella elegirás la lengua.</p>
       <div class="apps">
-      <a class="app" href="Vocabulando/Vocabulando.html" data-base="Vocabulando/Vocabulando.html">
+      <a class="app" href="Vocabulando/Vocabulando.html">
         <svg class="logo" viewBox="0 0 64 64" role="img" aria-hidden="true" focusable="false"><defs><linearGradient id="hub-vocabulando" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8A152C"/><stop offset="1" stop-color="#5A0D1C"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#hub-vocabulando)"/><path d="M14.5 19 L27 45.5 L39.5 19" fill="none" stroke="#FFFFFF" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="44.2" r="4.9" fill="#FFB020"/></svg>
         <span class="txt"><span class="nm">Vocabulando</span><span class="tg">Vocabulario y frases con repaso espaciado</span></span>
         <span class="tags"><span class="tag">Tarjetas con repaso espaciado</span><span class="tag">Frases de ejemplo</span><span class="tag">Un mazo por idioma</span></span>
         <span class="go">Abrir →</span>
       </a>
-      <a class="app" href="Conjugario/index.html" data-base="Conjugario/index.html">
+      <a class="app" href="Conjugario/index.html">
         <svg class="logo" viewBox="0 0 64 64" role="img" aria-hidden="true" focusable="false"><defs><linearGradient id="hub-conjugario" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8A152C"/><stop offset="1" stop-color="#5A0D1C"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#hub-conjugario)"/><path d="M35.36 22.54 A13 13 0 1 0 35.36 42.46" fill="none" stroke="#FFFFFF" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="44.2" r="4.9" fill="#FFB020"/></svg>
         <span class="txt"><span class="nm">Conjugario</span><span class="tg">Conjugaciones, tiempo a tiempo</span></span>
         <span class="tags"><span class="tag">Tablas de conjugación</span><span class="tag">Prácticas</span><span class="tag">Test final</span></span>
         <span class="go">Abrir →</span>
       </a>
-      <a class="app" href="Declinario/index.html" data-base="Declinario/index.html">
+      <a class="app" href="Declinario/index.html">
         <svg class="logo" viewBox="0 0 64 64" role="img" aria-hidden="true" focusable="false"><defs><linearGradient id="hub-declinario" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8A152C"/><stop offset="1" stop-color="#5A0D1C"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#hub-declinario)"/><path d="M17.5 19 H26 A13.25 13.25 0 0 1 26 45.5 H17.5 Z" fill="none" stroke="#FFFFFF" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="44.2" r="4.9" fill="#FFB020"/></svg>
         <span class="txt"><span class="nm">Declinario</span><span class="tg">Declinaciones y pronombres</span></span>
         <span class="tags"><span class="tag">Casos y artículos</span><span class="tag">Pronombres</span><span class="tag">Test final</span></span>
         <span class="go">Abrir →</span>
       </a>
-      <a class="app" href="Mundario/index.html" data-base="Mundario/index.html">
+      <a class="app" href="Mundario/index.html">
         <svg class="logo" viewBox="0 0 64 64" role="img" aria-hidden="true" focusable="false"><defs><linearGradient id="hub-mundario" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8A152C"/><stop offset="1" stop-color="#5A0D1C"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#hub-mundario)"/><path d="M13.5 45 V20 L24.75 34 L36 20 V45" fill="none" stroke="#FFFFFF" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="44.2" r="4.9" fill="#FFB020"/></svg>
         <span class="txt"><span class="nm">Mundario</span><span class="tg">Números, hora, países, capitales y divisas</span></span>
         <span class="tags"><span class="tag">Frases útiles</span><span class="tag">Calendario y colores</span><span class="tag">10 temas</span></span>
@@ -188,6 +174,7 @@ footer{margin-top:26px;font-family:var(--mono);font-size:11.5px;color:var(--ink-
       </div>
     </section>
   </main>
+  <div class="more"><span id="moreLangs"></span></div>
   <footer>
     <span>Idiomas · sala de idiomas</span>
     <span>Tus datos se guardan en este navegador</span>
@@ -215,7 +202,7 @@ footer{margin-top:26px;font-family:var(--mono);font-size:11.5px;color:var(--ink-
   window.addEventListener('storage', function(e){ if(e.key === KEY && (e.newValue === 'dark' || e.newValue === 'light')) apply(e.newValue); });
 })();
 (function(){
-  /* idioma con el que se abrirán las webs: va en la dirección (#fr, #pt…) y cada web entra directamente en él */
+  /* banderas de las lenguas de serie para la lista de «Ver lenguas» */
   const FLAGS = {
   no:'<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ba0c2f"/><path d="M10 0v20M0 10h30" stroke="#fff" stroke-width="5"/><path d="M10 0v20M0 10h30" stroke="#00205b" stroke-width="2.5"/></svg>',
   aw:'<img class="flag" alt="" src="Vocabulando/logo/aweruk.png">',
@@ -228,38 +215,8 @@ footer{margin-top:26px;font-family:var(--mono);font-size:11.5px;color:var(--ink-
     ca:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#FCDD09"/><g fill="#DA121A"><rect y="4.44" width="60" height="4.44"/><rect y="13.33" width="60" height="4.44"/><rect y="22.22" width="60" height="4.44"/><rect y="31.11" width="60" height="4.44"/></g></svg>',
     el:'<svg class="flag" viewBox="0 0 60 40" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice"><rect width="60" height="40" fill="#0D5EAF"/><g fill="#fff"><rect y="4.44" width="60" height="4.44"/><rect y="13.33" width="60" height="4.44"/><rect y="22.22" width="60" height="4.44"/><rect y="31.11" width="60" height="4.44"/></g><rect width="22.22" height="22.22" fill="#0D5EAF"/><path d="M11.11 0V22.22M0 11.11H22.22" stroke="#fff" stroke-width="4.44"/></svg>'
   };
-  var ORDER = ['fr','it','pt','no','ca','pl','en','de','aw','el'];
-  var NAME = { fr:'francés', it:'italiano', pt:'portugués', ca:'catalán', pl:'polaco', en:'inglés', de:'alemán', no:'noruego', aw:'aweruk', el:'griego' };
-  var box = document.getElementById('chips'), hint = document.getElementById('hint');
-  var apps = Array.prototype.slice.call(document.querySelectorAll('.app'));
-  var current = '';
-  function set(code){
-    current = code;
-    Array.prototype.forEach.call(box.children, function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-lang') === code ? 'true' : 'false'); });
-    apps.forEach(function(a){ a.href = a.getAttribute('data-base') + (code ? '#' + code : ''); });
-    hint.textContent = code ? 'Las cuatro webs se abrirán directamente en ' + NAME[code] + '.' : 'Cada web te preguntará el idioma al abrirla.';
-  }
-  function chip(code, html, label){
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'lchip' + (code ? '' : ' all'); b.setAttribute('data-lang', code); b.setAttribute('aria-pressed', 'false');
-    b.innerHTML = html; if(label){ b.setAttribute('aria-label', label); b.title = label; }
-    b.onclick = function(){ set(code); };
-    box.appendChild(b);
-  }
-  /* las lenguas que se ven en la suite (sin las quitadas en «Modificar lenguas»), y se rehacen cuando cambian */
-  function buildChips(){
-    box.innerHTML = '';
-    chip('', 'Cualquiera', 'Cualquier idioma');
-    SuiteLanguages.order(ORDER).forEach(function(c){
-      var l = SuiteLanguages.get(c);
-      if (l) NAME[c] = l.name;
-      chip(c, (l ? SuiteLanguages.flag(l) : FLAGS[c]) + '<span class="code">' + c.toUpperCase() + '</span>', l ? l.name : NAME[c].charAt(0).toUpperCase() + NAME[c].slice(1));
-    });
-    set(current && SuiteLanguages.shown(current) ? current : '');
-  }
-  buildChips();
-  SuiteLanguages.mount(box, null, {flag: function(c){ return FLAGS[c]; }});
-  window.addEventListener('suite-languages', buildChips);
+  /* «Ver lenguas»: la lista de toda la suite, con añadir, eliminar y recuperar (el mismo módulo que usan las otras webs) */
+  SuiteLanguages.mount(document.getElementById('moreLangs'), null, {label:'Ver lenguas', title:'Lenguas', flag:function(c){ return FLAGS[c]; }});
 })();
 </script>
 </body>

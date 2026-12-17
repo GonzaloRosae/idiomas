@@ -81,7 +81,7 @@ async function openFile(rel, o = {}) {
   const ctx = await browser.newContext({ viewport: o.viewport || { width: 1100, height: 900 } }); ctxs.push(ctx);
   await ctx.route((u) => /^https?:/.test(u.href), (r) => r.abort());
   const page = await ctx.newPage(); page.errs = []; page.on("pageerror", (e) => page.errs.push(String(e)));
-  await page.goto("file://" + path.join(REPO, rel)); await page.waitForSelector(".appchip:visible");
+  await page.goto("file://" + path.join(REPO, rel)); await page.waitForSelector(o.listo || ".appchip:visible");
   return page;
 }
 const at = (page, str) => { const [d, t] = str.split(" "); const [y, mo, da] = d.split("-").map(Number), [h, mi, s] = t.split(":").map(Number); return page.evaluate((a) => window.__at(...a), [y, mo, da, h, mi, s || 0]); };
@@ -1952,6 +1952,75 @@ test("Modificar lenguas · las tarjetas se reparten en filas equilibradas, tambi
   await abrirGestion(p); await alPaso2(p, "fr"); await asistente(p).locator("[data-next]").click(); await asistente(p).locator("[data-go]").click();
   await p.waitForSelector("dialog.suite-remove [data-done]"); await asistente(p).locator("[data-done]").click(); await cerrarGestion(p);
   eq(await filas(), [3, 3, 3], "al quitar una, las 9 que quedan se reparten en 3 filas de 3");
+  noErrors(p);
+});
+
+// =====================================================================================================================
+// PORTADA (index.html de la raíz): sin selector de lengua; la lengua se elige dentro de cada web, y «Ver lenguas» va abajo del todo
+// =====================================================================================================================
+const portada = (o = {}) => openFile("index.html", { listo: ".app", ...o });
+const verLenguas = async (p) => { await p.getByRole("button", { name: "Ver lenguas" }).click(); await p.waitForSelector("dialog.suite-manage[open]"); };
+
+test("Portada · no pide lengua: las cuatro webs se abren sin idioma y «Ver lenguas» está abajo del todo", async () => {
+  const p = await portada();
+  eq(await p.locator(".app").evaluateAll((l) => l.map((a) => a.getAttribute("href"))), ["Vocabulando/Vocabulando.html", "Conjugario/index.html", "Declinario/index.html", "Mundario/index.html"], "las cuatro webs son enlaces directos, sin #idioma");
+  eq(await p.locator("#chips, .lchip, .pick, .hint").count(), 0, "ya no hay selector de lengua ni aviso sobre él");
+  ok(!/Abrir en|Cualquiera|Modificar lenguas/.test(await txt(p.locator("body"))), "ni «Abrir en», ni «Cualquiera», ni «Modificar lenguas» en el texto de la portada");
+  eq(await p.getByRole("button", { name: "Ver lenguas" }).count(), 1, "hay un único botón «Ver lenguas»");
+  const pos = await p.evaluate(() => {
+    const b = document.querySelector(".suite-add").getBoundingClientRect(), cards = Array.from(document.querySelectorAll(".app")).map((a) => a.getBoundingClientRect().bottom), f = document.querySelector("footer").getBoundingClientRect();
+    return { debajoDeTodas: b.top > Math.max(...cards), arribaDelPie: b.bottom <= f.top, centrado: Math.abs((b.left + b.right) / 2 - innerWidth / 2) < 2 };
+  });
+  eq(pos, { debajoDeTodas: true, arribaDelPie: true, centrado: true }, "el botón queda centrado, debajo de las cuatro aplicaciones y encima del pie");
+  // entrar en una web: no llega ninguna lengua elegida y es ella la que la pregunta
+  await p.locator('.app[href^="Conjugario"]').click();
+  await p.waitForSelector("#choices .choice");
+  eq([p.url().endsWith("Conjugario/index.html"), await p.locator("#choices .choice").count()], [true, 10], "Conjugario se abre sin lengua (sin «#») y enseña las 10 para elegir ahí");
+  noErrors(p);
+});
+
+test("Portada · «Ver lenguas» lista todas y permite quitar, recuperar y añadir, y las otras webs lo notan", async () => {
+  const p = await portada();
+  await verLenguas(p);
+  eq(await gestion(p).locator("h2").innerText(), "Lenguas", "el botón abre la lista, titulada «Lenguas»");
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("[data-restore]").count(), await gestion(p).locator("[data-add]").count()], [10, 0, 1], "salen las 10 lenguas con «Eliminar…» y hay «+ Añadir lengua»");
+  eq(await gestion(p).locator(".suite-list li .suite-fl svg, .suite-list li .suite-fl img").count(), 10, "cada una con su bandera");
+  // quitar Francés: el asistente de tres pasos de siempre (aquí, sin borrar su mazo)
+  await alPaso2(p, "fr"); await asistente(p).locator("[data-next]").click(); await asistente(p).locator("[data-go]").click();
+  await p.waitForSelector("dialog.suite-remove [data-done]"); await asistente(p).locator("[data-done]").click();
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("h3").innerText(), await gestion(p).locator("[data-restore]").getAttribute("aria-label")], [9, "Lenguas quitadas", "Recuperar Francés"], "quitada: quedan 9 y aparece en «Lenguas quitadas» con «Recuperar»");
+  await cerrarGestion(p);
+  // y en otra web de la suite ya no se ofrece
+  await p.locator('.app[href^="Declinario"]').click(); await p.waitForSelector("#choices .choice");
+  eq(await p.locator("#choices .choice").count(), 9, "Declinario ofrece ya solo 9 lenguas");
+  await p.goBack(); await p.waitForSelector(".app");
+  await verLenguas(p);
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("[data-restore]").count()], [9, 1], "al volver a la portada la lista sigue con 9 y la quitada");
+  await gestion(p).locator('[data-restore="fr"]').click();
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("h3").count()], [10, 0], "«Recuperar» la devuelve a las 10");
+  // añadir una lengua propia
+  await gestion(p).locator("[data-add]").click();
+  const alta = p.locator('dialog[aria-labelledby="suite-heading"]');
+  await alta.locator('[name="spanish"]').fill("Neerlandés"); await alta.locator('[name="native"]').fill("Nederlands"); await alta.locator('[name="code"]').fill("nl");
+  await alta.locator('[type="submit"]').click();
+  await p.waitForFunction(() => !document.querySelector('dialog[aria-labelledby="suite-heading"]').open);
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator('[data-remove="nl"]').getAttribute("aria-label")], [11, "Eliminar… Neerlandés"], "añadida: 11 lenguas, con Neerlandés");
+  await cerrarGestion(p);
+  await p.locator('.app[href^="Mundario"]').click(); await p.waitForSelector("#choices .choice");
+  eq(await p.locator("#choices .choice").count(), 11, "y Mundario ya la ofrece (11 lenguas)");
+  noErrors(p);
+});
+
+test("Portada · en un móvil de 360 px el botón se ve entero y la página no se desborda, también en modo oscuro", async () => {
+  const p = await portada({ viewport: { width: 360, height: 740 } });
+  await p.click("#themeBtn");
+  eq(await p.evaluate(() => document.documentElement.getAttribute("data-theme")), "dark", "el botón de tema pasa a oscuro");
+  const caja = await p.getByRole("button", { name: "Ver lenguas" }).boundingBox();
+  ok(caja.x >= 0 && caja.x + caja.width <= 360, "«Ver lenguas» cabe en el ancho de la pantalla");
+  eq(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "sin desbordamiento horizontal");
+  await verLenguas(p);
+  const d = await gestion(p).boundingBox();
+  ok(d.x >= 0 && d.x + d.width <= 360, "y la lista de lenguas también cabe");
   noErrors(p);
 });
 
