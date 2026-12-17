@@ -5,13 +5,21 @@ const http = require("http"), fs = require("fs"), path = require("path");
 const { GOLD } = require("./formas.js");
 
 const ROOT = process.env.CJ_ROOT ? path.resolve(process.env.CJ_ROOT) : path.join(__dirname, "..");   // CJ_ROOT: probar otra copia de la carpeta Conjugario
-const TYPES = { ".html": "text/html; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+// La página carga archivos de la carpeta hermana: ../Vocabulando/<archivo> (por http llega como /Vocabulando/<archivo>): «Modificar lenguas», las fichas de las lenguas propias y Aweruk.
+// Se sirven solo esos archivos, con nombre exacto; la carpeta hermana sale de la raíz padre de la copia que se prueba (CJ_ROOT incluida) y el resto de Vocabulando sigue cerrado.
+const SUITE_DIR = path.join(path.dirname(ROOT), "Vocabulando"), SUITE_FILES = ["suite-languages.js", "suite-languages.css", "suite-lesson.js", "aweruk.js", "aweruk-lesson.js"];
+function resolver(p) { // ruta pedida → archivo del disco, o null si no se sirve
+  const hermano = /^\/Vocabulando\/(.+)$/.exec(p);
+  if (hermano) return SUITE_FILES.includes(hermano[1]) ? path.join(SUITE_DIR, hermano[1]) : null;
+  const f = path.normalize(path.join(ROOT, p === "/" ? "index.html" : p));
+  return !f.startsWith(ROOT) || f.includes("_pruebas") ? null : f;
+}
 let server, BASE = "", browser, PORT = 0;
 const start = () => new Promise((res) => {
   server = http.createServer((req, rs) => {
-    const p = decodeURIComponent(req.url.split("?")[0].split("#")[0]);
-    const f = path.normalize(path.join(ROOT, p === "/" ? "index.html" : p));
-    if (!f.startsWith(ROOT) || f.includes("_pruebas") || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rs.writeHead(404); rs.end("no"); return; }
+    const f = resolver(decodeURIComponent(req.url.split("?")[0].split("#")[0]));
+    if (!f || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rs.writeHead(404); rs.end("no"); return; }
     rs.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream", "Cache-Control": "no-store" }); fs.createReadStream(f).pipe(rs);
   }).listen(PORT, "127.0.0.1", () => { PORT = server.address().port; BASE = "http://127.0.0.1:" + PORT + "/"; res(); });
 });
@@ -102,7 +110,7 @@ test("Acentos · obligatorios donde distinguen formas, opcionales en el resto", 
   const r = await p.evaluate((cs) => cs.map(([code, typed, ans, want]) => { state.lang = code; return [code + " «" + typed + "» para «" + ans + "»", matches(typed, ans) === want]; }), casos);
   r.forEach(([m, good]) => ok(good, m + (good ? "" : " → resultado contrario al esperado")));
   const amb = await p.evaluate(() => Object.fromEntries(Object.keys(LANGS).map((c) => [c, ambKeys(c).size > 0])));
-  eq(amb, { fr: false, it: false, pt: true, en: false, de: true, pl: true, ca: true, el: false }, "idiomas con formas que solo se distinguen por el acento");
+  eq(amb, { no: false, fr: false, it: false, pt: true, en: false, de: true, pl: true, ca: true, el: false }, "idiomas con formas que solo se distinguen por el acento");
   noErrors(p);
 });
 
@@ -248,7 +256,7 @@ test("Progreso · otra pestaña abierta se entera al momento y el borrado se hac
   await b.waitForFunction(() => document.querySelectorAll(".chip.gold").length === 1, null, { timeout: 4000 });
   ok(true, "la otra pestaña muestra el dorado sin recargar");
   await b.click("#infoBtn");
-  ok(/1 de 68 tiempos en dorado y 0 formas falladas/.test(await txt(b.locator("#infoProg"))), "la ayuda cuenta los tiempos dorados: «" + await txt(b.locator("#infoProg .info-status")) + "»");
+  ok(/1 de 69 tiempos en dorado y 0 formas falladas/.test(await txt(b.locator("#infoProg"))), "la ayuda cuenta los tiempos dorados: «" + await txt(b.locator("#infoProg .info-status")) + "»");
   await b.click("#progDel"); ok(await b.locator("#progDelYes").isVisible() && await b.locator(".chip.gold").count() === 1, "borrar pide confirmación y todavía no borra");
   await b.click("#progDelNo"); ok(await b.locator("#progDel").isVisible() && (await stored(b)) !== null, "«Cancelar» lo deja todo como estaba");
   await b.click("#progDel"); await b.click("#progDelYes");
@@ -289,12 +297,12 @@ test("Ayuda · cabe en el móvil y no desborda", async () => {
   noErrors(p);
 });
 
-test("Idioma · el chip despliega los 8 idiomas sobre el propio botón y se elige ahí mismo", async () => {
+test("Idioma · el chip despliega los 10 idiomas sobre el propio botón y se elige ahí mismo", async () => {
   const p = await open("fr");
   ok(await p.locator("#langChip").isVisible() && await p.locator("#langMenu").isHidden(), "dentro de un idioma hay chip y la lista está cerrada");
   await p.click("#langChip");
-  ok(await p.locator("#langMenu").isVisible() && await p.locator(".langopt").count() === 8, "al pulsarlo se despliegan los 8 idiomas");
-  eq(await p.evaluate(() => [...document.querySelectorAll(".langopt")].map((b) => b.dataset.lang)), ["fr", "it", "pt", "ca", "pl", "en", "de", "el"], "en el orden de la pantalla de inicio");
+  ok(await p.locator("#langMenu").isVisible() && await p.locator(".langopt").count() === 10, "al pulsarlo se despliegan los 10 idiomas");
+  eq(await p.evaluate(() => [...document.querySelectorAll(".langopt")].map((b) => b.dataset.lang)), ["fr", "it", "pt", "no", "ca", "pl", "en", "de", "aw", "el"], "en el orden de la pantalla de inicio");
   eq(await p.evaluate(() => [document.querySelector('.langopt[aria-selected="true"]').dataset.lang, document.activeElement.dataset.lang, document.getElementById("langChip").getAttribute("aria-expanded")]), ["fr", "fr", "true"], "el actual va marcado y con el foco");
   const geo = await p.evaluate(() => { const m = document.getElementById("langMenu").getBoundingClientRect(), c = document.getElementById("langChip").getBoundingClientRect(); return { debajo: m.top >= c.bottom - 1 && m.top - c.bottom < 20, dentro: m.left >= 0 && m.right <= innerWidth }; });
   eq(geo, { debajo: true, dentro: true }, "queda pegada al botón y dentro de la pantalla");
@@ -307,7 +315,9 @@ test("Idioma · el chip despliega los 8 idiomas sobre el propio botón y se elig
   ok(await p.locator("#langMenu").isHidden() && await p.evaluate(() => document.activeElement.id) === "langChip", "Escape la cierra y devuelve el foco al botón");
   await p.click("#langChip"); await p.mouse.click(5, 5); ok(await p.locator("#langMenu").isHidden(), "pulsar fuera la cierra");
   await p.click("#langChip"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter");
-  eq(await p.evaluate(() => state.lang), "el", "con el teclado: flecha abajo e Intro eligen el siguiente (tras alemán, griego)");
+  eq(await p.evaluate(() => [location.hash, document.body.classList.contains("aw-study"), document.getElementById("eyebrow").textContent]), ["#aw", true, "Aweruk"], "con el teclado: flecha abajo e Intro eligen el siguiente (tras alemán, Aweruk, que se abre como lección propia)");
+  await p.click("#langChip"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("Enter");
+  eq(await p.evaluate(() => state.lang), "el", "y una vez más, el siguiente (tras Aweruk, griego)");
   await p.click("#brandBtn"); ok(await p.locator("#welcome").isVisible() && await p.locator("#langWrap").isHidden(), "«Conjugario» sigue llevando a la pantalla de inicio, sin chip");
   noErrors(p);
 });
@@ -408,17 +418,17 @@ test("Mezclar tiempos · cada ejercicio sale en un tiempo distinto y elegir uno 
 test("Inicio · cada idioma dice cuántos tiempos dorados lleva", async () => {
   const p = await open();
   const ids = await p.evaluate(() => LANGS.fr.tenses.filter(isUnlocked).slice(0, 2).map((t) => t.id)), tot = await p.evaluate(() => LANGS.fr.tenses.filter(isUnlocked).length);
-  const card = (c) => txt(p.locator('.choice[data-lang="' + c + '"] .cstar'));
-  ok(/^★ 0 de \d+$/.test(await card("fr")) && await p.locator(".cstar.on").count() === 0, "al principio, ★ 0 de " + tot + " y sin resaltar");
+  const card = (c) => txt(p.locator('.choice[data-lang="' + c + '"] .cbadge'));
+  ok(/^★ 0\/\d+$/.test(await card("fr")) && await p.locator(".crow.on").count() === 0, "al principio, ★ 0/" + tot + " y sin resaltar");
   await p.evaluate(([k, i]) => localStorage.setItem(k, JSON.stringify({ v: 1, d: { fr: { [i[0]]: { best: 99, date: "2026-11-03" }, [i[1]]: { best: 96, date: "2026-11-03" } } } })), [KEY, ids]);
   await p.reload(); await p.waitForFunction(() => window.__booted === true);
-  eq(await card("fr"), "★ 2 de " + tot, "con dos guardados: «★ 2 de " + tot + "»");
-  eq(await p.locator(".cstar.on").count(), 1, "solo se resalta el idioma que tiene dorados");
+  eq(await card("fr"), "★ 2/" + tot, "con dos guardados: «★ 2/" + tot + "»");
+  eq(await p.locator(".crow.on").count(), 1, "solo se resalta el idioma que tiene dorados");
   await p.evaluate(() => chooseLang("it")); await practice(p, "imperativo", "table"); await unlockTest(p); await p.locator("#testcta button").click(); await answerTest(p, true);
   await p.click("#brandBtn");
-  ok(/^★ 1 de \d+$/.test(await card("it")) && /^★ 2 de/.test(await card("fr")), "al volver al inicio tras conseguir otro, se actualiza");
+  ok(/^★ 1\/\d+$/.test(await card("it")) && /^★ 2\//.test(await card("fr")), "al volver al inicio tras conseguir otro, se actualiza");
   await p.click("#infoBtn"); await p.click("#progDel"); await p.click("#progDelYes");
-  ok(/^★ 0 de/.test(await card("fr")), "y al borrar el progreso vuelve a cero");
+  ok(/^★ 0\//.test(await card("fr")), "y al borrar el progreso vuelve a cero");
   const help = await txt(p.locator("#infoOverlay"));
   ok(/Mezclar tiempos/.test(help) && /formas que has fallado/.test(help), "la ayuda explica la mezcla y las formas falladas");
   noErrors(p);
@@ -461,7 +471,7 @@ for (const [code, tid, labels] of NUEVOS) {
 }
 const TEST_QN_DEFAULT = 8;
 
-test("Barrido · todos los tiempos de los 8 idiomas en teoría, cuatro modos y test", async () => {
+test("Barrido · todos los tiempos de los 9 idiomas con conjugación en teoría, cuatro modos y test", async () => {
   const p = await open();
   const r = await p.evaluate(() => {
     const out = { combos: 0, tiempos: 0, fallos: [] };
@@ -482,7 +492,7 @@ test("Barrido · todos los tiempos de los 8 idiomas en teoría, cuatro modos y t
     }
     return out;
   });
-  ok(r.tiempos === 68 && r.fallos.length === 0, r.tiempos + " tiempos · " + r.combos + " comprobaciones · " + r.fallos.length + " fallos");
+  ok(r.tiempos === 69 && r.fallos.length === 0, r.tiempos + " tiempos · " + r.combos + " comprobaciones · " + r.fallos.length + " fallos");
   r.fallos.slice(0, 8).forEach((x) => console.log("      ✗ " + x));
   noErrors(p);
 });
@@ -514,11 +524,11 @@ test("Cambio de web · desplegable con el logo de cada app (solo al abrir los ar
   eq(await p.locator("#appChip svg.applogo").count(), 1, "el botón lleva el logo de esta web");
   await p.click("#appChip");
   ok(await p.locator("#appMenu").isVisible() && (await p.locator("#appChip").getAttribute("aria-expanded")) === "true", "al pulsarlo se despliega");
-  eq(await p.locator(".appopt .appnm").allInnerTexts(), ["Vocabulando", "Conjugario", "Declinario"], "tres opciones, en este orden");
-  eq(await p.locator(".appopt > svg.applogo").count(), 3, "cada opción empieza por su logo");
-  eq(await p.evaluate(() => new Set([...document.querySelectorAll(".appopt > svg.applogo path")].map((x) => x.getAttribute("d"))).size), 3, "y los tres logos son distintos");
+  eq(await p.locator(".appopt .appnm").allInnerTexts(), ["Vocabulando", "Conjugario", "Declinario", "Mundario"], "cuatro opciones, en este orden");
+  eq(await p.locator(".appopt > svg.applogo").count(), 4, "cada opción empieza por su logo");
+  eq(await p.evaluate(() => new Set([...document.querySelectorAll(".appopt > svg.applogo path")].map((x) => x.getAttribute("d"))).size), 4, "y los cuatro logos son distintos");
   eq(await p.evaluate(() => [...document.querySelectorAll(".appopt")].map((o) => o.tagName + ":" + (o.getAttribute("aria-current") || o.getAttribute("href")))),
-    ["A:../Vocabulando/Vocabulando.html#fr", "SPAN:page", "A:../Declinario/index.html#fr"], "los otros dos son enlaces con el idioma abierto; esta web va marcada y no es un enlace");
+    ["A:../Vocabulando/Vocabulando.html#fr", "SPAN:page", "A:../Declinario/index.html#fr", "A:../Mundario/index.html#fr"], "los otros tres son enlaces con el idioma abierto; esta web va marcada y no es un enlace");
   const geo = await p.evaluate(() => { const m = document.getElementById("appMenu").getBoundingClientRect(), c = document.getElementById("appChip").getBoundingClientRect(); return { debajo: m.top >= c.bottom - 1, dentro: m.left >= 0 && m.right <= innerWidth }; });
   eq(geo, { debajo: true, dentro: true }, "la lista queda pegada al botón y dentro de la pantalla");
   await p.click("#appChip"); ok(await p.locator("#appMenu").isHidden(), "pulsar el botón otra vez la cierra");
@@ -527,15 +537,17 @@ test("Cambio de web · desplegable con el logo de cada app (solo al abrir los ar
   await p.click("#appChip"); await p.mouse.click(5, 5); ok(await p.locator("#appMenu").isHidden(), "pulsar fuera la cierra");
   await p.click("#appChip"); eq(await p.evaluate(() => document.activeElement.dataset.app), "vocabulando", "al abrir, el foco está en la primera web distinta de esta");
   await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); eq(await p.evaluate(() => document.activeElement.dataset.app), "declinario", "con el teclado, las flechas recorren la lista y dan la vuelta");
-  await p.keyboard.press("End"); eq(await p.evaluate(() => document.activeElement.dataset.app), "declinario", "Fin va a la última");
+  await p.keyboard.press("End"); eq(await p.evaluate(() => document.activeElement.dataset.app), "mundario", "Fin va a la última");
+  await p.keyboard.press("ArrowDown"); eq(await p.evaluate(() => document.activeElement.dataset.app), "vocabulando", "desde la última, flecha abajo da la vuelta a la primera");
+  await p.keyboard.press("ArrowUp"); eq(await p.evaluate(() => document.activeElement.dataset.app), "mundario", "y flecha arriba desde la primera, a la última");
   await p.keyboard.press("Home"); eq(await p.evaluate(() => document.activeElement.dataset.app), "vocabulando", "Inicio va a la primera");
   await p.keyboard.press("Escape");
   // el idioma que abres viaja en el enlace
   await p.evaluate(() => chooseLang("de")); await p.click("#appChip");
-  eq(await p.evaluate(() => [...document.querySelectorAll(".appopt[href]")].map((a) => a.getAttribute("href").split("#")[1])), ["de", "de"], "al cambiar de idioma, los enlaces llevan el idioma nuevo");
+  eq(await p.evaluate(() => [...document.querySelectorAll(".appopt[href]")].map((a) => a.getAttribute("href").split("#")[1])), ["de", "de", "de"], "al cambiar de idioma, los enlaces llevan el idioma nuevo");
   // pantalla de inicio: sin idioma, sin «#»
   await p.keyboard.press("Escape"); await p.click("#brandBtn"); await p.click("#appChip");
-  eq(await p.evaluate(() => [...document.querySelectorAll(".appopt[href]")].map((a) => a.getAttribute("href").includes("#"))), [false, false], "sin idioma elegido, los enlaces no llevan «#»");
+  eq(await p.evaluate(() => [...document.querySelectorAll(".appopt[href]")].map((a) => a.getAttribute("href").includes("#"))), [false, false, false], "sin idioma elegido, los enlaces no llevan «#»");
   await p.keyboard.press("Escape");
   // convive con el desplegable de idiomas: abrir uno cierra el otro
   await p.evaluate(() => chooseLang("fr")); await p.click("#appChip"); await p.click("#langChip");
@@ -546,7 +558,7 @@ test("Cambio de web · desplegable con el logo de cada app (solo al abrir los ar
   await p.click("#appChip"); await p.evaluate(() => document.querySelector(".appopt[href]").addEventListener("click", (e) => e.preventDefault()));
   await p.click(".appopt[href]"); ok(await p.evaluate(() => localStorage.getItem("idiomas:theme") === "dark" && document.documentElement.getAttribute("data-theme") === "dark"), "al pulsar un enlace, la otra web se abre con el tema oscuro de esta");
   // la ayuda lo explica solo cuando el botón existe
-  await p.click("#infoBtn"); ok(/Vocabulando \([^)]*\) o a Declinario/.test(await txt(p.locator("#infoOverlay"))), "la ayuda explica el botón del logo");
+  await p.click("#infoBtn"); ok(/Vocabulando \([^)]*\), a Declinario \([^)]*\) o a Mundario/.test(await txt(p.locator("#infoOverlay"))), "la ayuda explica el botón del logo");
   await p.keyboard.press("Escape");
   noErrors(p); noErrors(h);
 });
@@ -578,7 +590,7 @@ test("Voz · solo acento europeo: portugués de Portugal, inglés británico, fr
     ["de", ["de-AT"], "voz de-AT"], ["de", ["de-AT", "de-DE"], "voz de-DE"], ["it", ["it-IT"], "voz it-IT"], ["ca", ["ca-ES"], "voz ca-ES"], ["pl", ["pl-PL"], "voz pl-PL"], ["el", ["el-GR"], "voz el-GR"]];
   for (const [code, voces, quiero] of casos) {
     const p = await open(code, { speech: voces }); const s = await habla(p, code);
-    const aviso = await p.locator("#voiceToast.show").count();
+    const aviso = quiero === null ? await p.locator("#voiceToast.show").waitFor({ timeout: 3000 }).then(() => 1, () => 0) : await p.locator("#voiceToast.show").count();   // el aviso sale en un requestAnimationFrame: se espera, no se lee al instante
     ok((quiero === null ? s.length === 0 && aviso === 1 : s.length === 1 && s[0].voz === quiero && s[0].lang === quiero.slice(4) && aviso === 0), code + " con " + JSON.stringify(voces) + ": " + (s.length ? s[0].voz : "no habla") + (aviso ? " + aviso" : ""));
     noErrors(p);
   }
