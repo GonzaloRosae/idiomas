@@ -1686,7 +1686,7 @@ const gestion = (p) => p.locator("dialog.suite-manage"), asistente = (p) => p.lo
 const abrirGestion = async (p) => { await p.getByRole("button", { name: "Modificar lenguas" }).click(); await p.waitForSelector("dialog.suite-manage[open]"); };
 const cerrarGestion = async (p) => { await gestion(p).locator("[data-close]").click(); await p.waitForFunction(() => !document.querySelector("dialog.suite-manage").open); };
 const guardada = (p, k) => p.evaluate((k) => localStorage.getItem(k), k);
-// del botón «Eliminar…» de una lengua al paso 2 del asistente (qué hacer con su mazo), con el asistente ya visible
+// del botón «Eliminar» de una lengua al paso 2 del asistente (qué hacer con su mazo), con el asistente ya visible
 const alPaso2 = async (p, code) => { await gestion(p).locator('[data-remove="' + code + '"]').click(); await asistente(p).locator("[data-next]").click(); };
 
 test("Modificar lenguas · quitar una lengua la oculta en todo Vocabulando, su mazo se conserva y recuperarla lo devuelve tal cual", async () => {
@@ -1698,8 +1698,8 @@ test("Modificar lenguas · quitar una lengua la oculta en todo Vocabulando, su m
   eq(await lenguas(p), LENGUAS, "al principio salen las 10 lenguas de la suite");
   await abrirGestion(p);
   eq(await gestion(p).locator("h2").innerText(), "Modificar lenguas", "el botón del pie abre «Modificar lenguas»");
-  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("[data-restore]").count(), await gestion(p).locator("h3").count()], [10, 0, 0], "con las 10 lenguas y su «Eliminar…», y aún sin «Lenguas quitadas»");
-  eq(await gestion(p).locator('[data-remove="fr"]').getAttribute("aria-label"), "Eliminar… Francés", "cada botón dice a qué lengua se refiere");
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("[data-restore]").count(), await gestion(p).locator("h3").count()], [10, 0, 0], "con las 10 lenguas y su «Eliminar», y aún sin «Lenguas quitadas»");
+  eq(await gestion(p).locator('[data-remove="fr"]').getAttribute("aria-label"), "Eliminar Francés", "cada botón dice a qué lengua se refiere");
   // paso 1: se puede cancelar sin que cambie nada
   await gestion(p).locator('[data-remove="fr"]').click();
   eq(await asistente(p).locator("h2").innerText(), "¿Eliminar Francés de la suite?", "paso 1: pregunta por la lengua");
@@ -1738,7 +1738,7 @@ test("Modificar lenguas · quitar una lengua la oculta en todo Vocabulando, su m
   // recuperarla
   await goPicker(p); await abrirGestion(p);
   await gestion(p).locator('[data-restore="fr"]').click();
-  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("h3").count(), await p.evaluate(() => document.activeElement.dataset.remove)], [10, 0, "fr"], "«Recuperar» la devuelve a la lista, desaparece «Lenguas quitadas» y el foco va a su «Eliminar…»");
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("h3").count(), await p.evaluate(() => document.activeElement.dataset.remove)], [10, 0, "fr"], "«Recuperar» la devuelve a la lista, desaparece «Lenguas quitadas» y el foco va a su «Eliminar»");
   await cerrarGestion(p);
   eq(await lenguas(p), LENGUAS, "vuelve a la pantalla de idiomas");
   eq(await txt(p.locator('.lang-card[href="#fr"] .lc-stats')), "al día 3 palabras", "con su mazo tal cual (3 palabras)");
@@ -1983,7 +1983,7 @@ test("Portada · «Ver lenguas» lista todas y permite quitar, recuperar y añad
   const p = await portada();
   await verLenguas(p);
   eq(await gestion(p).locator("h2").innerText(), "Lenguas", "el botón abre la lista, titulada «Lenguas»");
-  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("[data-restore]").count(), await gestion(p).locator("[data-add]").count()], [10, 0, 1], "salen las 10 lenguas con «Eliminar…» y hay «+ Añadir lengua»");
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator("[data-restore]").count(), await gestion(p).locator("[data-add]").count()], [10, 0, 1], "salen las 10 lenguas con «Eliminar» y hay «+ Añadir lengua»");
   eq(await gestion(p).locator(".suite-list li .suite-fl svg, .suite-list li .suite-fl img").count(), 10, "cada una con su bandera");
   // quitar Francés: el asistente de tres pasos de siempre (aquí, sin borrar su mazo)
   await alPaso2(p, "fr"); await asistente(p).locator("[data-next]").click(); await asistente(p).locator("[data-go]").click();
@@ -2004,7 +2004,7 @@ test("Portada · «Ver lenguas» lista todas y permite quitar, recuperar y añad
   await alta.locator('[name="spanish"]').fill("Neerlandés"); await alta.locator('[name="native"]').fill("Nederlands"); await alta.locator('[name="code"]').fill("nl");
   await alta.locator('[type="submit"]').click();
   await p.waitForFunction(() => !document.querySelector('dialog[aria-labelledby="suite-heading"]').open);
-  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator('[data-remove="nl"]').getAttribute("aria-label")], [11, "Eliminar… Neerlandés"], "añadida: 11 lenguas, con Neerlandés");
+  eq([await gestion(p).locator("[data-remove]").count(), await gestion(p).locator('[data-remove="nl"]').getAttribute("aria-label")], [11, "Eliminar Neerlandés"], "añadida: 11 lenguas, con Neerlandés");
   await cerrarGestion(p);
   await p.locator('.app[href^="Mundario"]').click(); await p.waitForSelector("#choices .choice");
   eq(await p.locator("#choices .choice").count(), 11, "y Mundario ya la ofrece (11 lenguas)");
