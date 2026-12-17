@@ -6,9 +6,9 @@ dos sitios salta.
 
 Cubren: la coherencia de los datos (filas, columnas, celdas, frases y sustantivos de las frases), más de 1.100 formas contra la referencia, que cada forma se
 acepte a sí misma con sus alternativas y sin acentos donde no son obligatorios, la política de acentos (polaco ta / tą, ł, ß, griego…), las frases con
-elisión (francés, italiano, catalán), las frases de hueco de los 39 temas con cada uno de sus sustantivos (más de 2.500 combinaciones) y una **lista de
+elisión (francés, italiano, catalán), las frases de hueco de los 40 temas que las tienen (el 41.º, los sustantivos del noruego, no lleva frases a propósito: está declarado como excepción en `SIN_HUECO`) con cada uno de sus sustantivos (más de 2.500 combinaciones) y una **lista de
 oraciones completas de referencia** (`frases.js`, escrita aparte), que los sustantivos estén equilibrados por género, la pantalla de inicio, el selector de
-idioma, que el código no use nada posterior a Safari 15.4 (**no se prueba en un Safari real**), el desplegable de webs (solo se ve al abrir los archivos del disco), la ayuda, la teoría de los 39 temas, los tres modos de práctica, el **progreso
+idioma, que el código no use nada posterior a Safari 15.4 (**no se prueba en un Safari real**), el desplegable de webs (solo se ve al abrir los archivos del disco), la ayuda, la teoría de los 41 temas, los tres modos de práctica, el **progreso
 guardado** (test final de 10 preguntas, tema dorado con el 80 %, formas falladas que se recuerdan, guardados ilegibles, navegador sin almacenamiento,
 sincronización entre pestañas y borrado con confirmación), un barrido de todos los temas y que no se desborde en el móvil.
 
@@ -35,9 +35,12 @@ Para ejecutar solo las pruebas cuyo nombre contenga un texto: `node run.js acent
 
 - No tocan tu progreso: usan un navegador de pruebas desechable (su `localStorage` es propio y se descarta al terminar) y bloquean todo lo que no sea su
   servidor local. Declinario guarda en el navegador `declinario:progreso` (temas dorados) y `declinario:fallos` (formas falladas).
+- El servidor de pruebas sirve la carpeta de la web y, de la carpeta hermana `Vocabulando`, solo los cinco archivos que carga `index.html`: `suite-languages.js` y `.css` («Modificar lenguas» y la lista de idiomas),
+  `suite-lesson.js` (las fichas de las lenguas propias), `aweruk.js` y `aweruk-lesson.js` (Aweruk). El resto de `Vocabulando` y todas las carpetas `_pruebas` quedan cerradas (404). Si `index.html` pasa a cargar otro archivo
+  de `Vocabulando`, hay que añadirlo a `SUITE_FILES` en `run.js`: si no, la página no arranca y casi todas las pruebas fallan con «page.waitForFunction: Timeout 30000ms exceeded».
 - El desplegable de webs solo aparece con `file://`, así que esas pruebas abren los archivos del disco (necesitan las carpetas `Vocabulando`, `Conjugario` y
   `Declinario` juntas, tal como están en el repositorio).
-- `DL_ROOT=ruta node run.js` prueba otra copia de la carpeta `Declinario` (sirve para comprobar que las pruebas detectan un fallo: rompe algo a propósito y deben saltar).
+- `DL_ROOT=ruta node run.js` prueba otra copia de la carpeta `Declinario` (su carpeta hermana `Vocabulando` sale de la carpeta padre de esa copia; sirve para comprobar que las pruebas detectan un fallo: rompe algo a propósito y deben saltar).
 
 ## Importante: qué demuestran y qué no
 

@@ -6,13 +6,21 @@ const { GOLD } = require("./formas.js");
 const { FRASES } = require("./frases.js");
 
 const ROOT = process.env.DL_ROOT ? path.resolve(process.env.DL_ROOT) : path.join(__dirname, ".."); // DL_ROOT: probar otra copia de la carpeta Declinario
-const TYPES = { ".html": "text/html; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+// La página carga archivos de la carpeta hermana: ../Vocabulando/<archivo> (por http llega como /Vocabulando/<archivo>): «Modificar lenguas», las fichas de las lenguas propias y Aweruk.
+// Se sirven solo esos archivos, con nombre exacto; la carpeta hermana sale de la raíz padre de la copia que se prueba (DL_ROOT incluida) y el resto de Vocabulando sigue cerrado.
+const SUITE_DIR = path.join(path.dirname(ROOT), "Vocabulando"), SUITE_FILES = ["suite-languages.js", "suite-languages.css", "suite-lesson.js", "aweruk.js", "aweruk-lesson.js"];
+function resolver(p) { // ruta pedida → archivo del disco, o null si no se sirve
+  const hermano = /^\/Vocabulando\/(.+)$/.exec(p);
+  if (hermano) return SUITE_FILES.includes(hermano[1]) ? path.join(SUITE_DIR, hermano[1]) : null;
+  const f = path.normalize(path.join(ROOT, p === "/" ? "index.html" : p));
+  return !f.startsWith(ROOT) || f.includes("_pruebas") ? null : f;
+}
 let server, BASE = "", browser, PORT = 0;
 const start = () => new Promise((res) => {
   server = http.createServer((req, rs) => {
-    const p = decodeURIComponent(req.url.split("?")[0].split("#")[0]);
-    const f = path.normalize(path.join(ROOT, p === "/" ? "index.html" : p));
-    if (!f.startsWith(ROOT) || f.includes("_pruebas") || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rs.writeHead(404); rs.end("no"); return; }
+    const f = resolver(decodeURIComponent(req.url.split("?")[0].split("#")[0]));
+    if (!f || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { rs.writeHead(404); rs.end("no"); return; }
     rs.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream", "Cache-Control": "no-store" }); fs.createReadStream(f).pipe(rs);
   }).listen(PORT, "127.0.0.1", () => { PORT = server.address().port; BASE = "http://127.0.0.1:" + PORT + "/"; res(); });
 });
@@ -41,6 +49,8 @@ async function openFile(rel, o = {}) {
 }
 const txt = async (loc) => (await loc.innerText()).replace(/\s+/g, " ").trim();
 const topic = (p, id, mode) => p.evaluate(([i, m]) => { state.topic[state.lang] = i; state.mode = m || "table"; setTab("practice"); renderSubtabs(); newExercise(); }, [id, mode]);
+// Temas que no tienen frases de «Rellena el hueco» a propósito (kind «none» en index.html): los sustantivos del noruego. Si algún día se les añaden frases, esta lista se queda vacía.
+const SIN_HUECO = ["no/sust"];
 const same = (a, b) => JSON.stringify([...new Set(a)].sort()) === JSON.stringify([...new Set(b)].sort());
 
 // =====================================================================================================================
@@ -60,7 +70,7 @@ test("Compatibilidad · el código no usa nada que exija un Safari posterior a 1
 test("Datos · las tablas son coherentes y no falta ningún idioma", async () => {
   const p = await open();
   eq(await p.evaluate(() => validateData()), [], "sin ningún problema de estructura (filas, columnas, celdas, frases y sustantivos)");
-  eq(await p.evaluate(() => Object.fromEntries(LANG_ORDER.map((c) => [c, LANGS[c].topics.length]))), { fr: 5, it: 5, pt: 4, ca: 4, pl: 5, en: 3, de: 9, el: 4 }, "temas por idioma");
+  eq(await p.evaluate(() => Object.fromEntries(LANG_ORDER.map((c) => [c, LANGS[c].topics.length]))), { fr: 5, it: 5, pt: 4, no: 2, ca: 4, pl: 5, en: 3, de: 9, el: 4 }, "temas por idioma");
   const n = await p.evaluate(() => LANG_ORDER.reduce((s, c) => s + allCells(c).length, 0));
   ok(n > 1400, n + " formas en total");
   eq(await p.evaluate(() => LANG_ORDER.every((c) => LANGS[c].topics.every((t) => t.use.length > 30 && t.tips.length > 0))), true, "todos los temas tienen explicación y consejos");
@@ -124,7 +134,7 @@ test("Acentos · obligatorios donde distinguen formas, opcionales en el resto", 
     ["it", "dell'", "dell'", true], ["pt", "conosco", "connosco|conosco", true], ["pt", "a", "à", false], ["pt", "à", "à", true], ["pt", "nos", "nós", false], ["ca", "a l'", "a l'", true], ["en", "Mine", "mine", true], ["en", "its", "its", true]];
   const r = await p.evaluate((cs) => cs.map(([code, typed, ans, want]) => { state.lang = code; return [code + " «" + typed + "» para «" + ans + "»", matches(typed, ans) === want]; }), casos);
   r.forEach(([m, good]) => ok(good, m + (good ? "" : " → resultado contrario al esperado")));
-  eq(await p.evaluate(() => Object.fromEntries(LANG_ORDER.map((c) => [c, ambKeys(c).size > 0]))), { fr: false, it: false, pt: true, ca: false, pl: true, en: false, de: false, el: true }, "idiomas con formas que solo se distinguen por el acento (en griego, solo μία / μια, que son alternativas)");
+  eq(await p.evaluate(() => Object.fromEntries(LANG_ORDER.map((c) => [c, ambKeys(c).size > 0]))), { fr: false, it: false, pt: true, no: false, ca: false, pl: true, en: false, de: false, el: true }, "idiomas con formas que solo se distinguen por el acento (en griego, solo μία / μια, que son alternativas)");
   noErrors(p);
 });
 
@@ -281,10 +291,13 @@ test("Reconoce la función · las opciones del italiano no llevan el ejemplo que
 // =====================================================================================================================
 // NAVEGACIÓN
 // =====================================================================================================================
-test("Inicio · ocho idiomas, cada uno con sus temas, y la dirección #xx abre uno directamente", async () => {
+test("Inicio · diez idiomas, cada uno con sus temas, y la dirección #xx abre uno directamente", async () => {
   const p = await open();
-  eq(await p.locator(".choice").evaluateAll((b) => b.map((x) => x.dataset.lang)), ["fr", "it", "pt", "ca", "pl", "en", "de", "el"], "los ocho idiomas, en orden");
-  ok(/^★ 0 de 9 temas$/.test(await txt(p.locator('.choice[data-lang="de"] .cstar'))), "alemán: «★ 0 de 9 temas» (ninguno dorado todavía)");
+  // «Modificar lenguas» (suite-languages.js, layout) recoloca las tarjetas en filas equilibradas: con 10 y este ancho, 3 + 4 + 3. El orden «lógico» es el de la lista de idiomas (más abajo)
+  const tarjetas = await p.locator(".choice").evaluateAll((b) => b.map((x) => x.dataset.lang));
+  eq([...tarjetas].sort(), ["aw", "ca", "de", "el", "en", "fr", "it", "no", "pl", "pt"], "los diez idiomas (el noruego y Aweruk incluidos), ni uno más ni uno menos");
+  eq(tarjetas, ["fr", "it", "pt", "no", "ca", "pl", "el", "en", "de", "aw"], "repartidos en filas de 3, 4 y 3 (la cuarta tarjeta de la fila central es el griego, el último de la lista)");
+  ok(/^★ 0\/9$/.test(await txt(p.locator('.choice[data-lang="de"] .cbadge'))), "alemán: «★ 0/9» (ninguno dorado todavía)");
   await p.click('.choice[data-lang="pl"]');
   eq(await p.evaluate(() => [state.lang, location.hash, document.getElementById("eyebrow").textContent, document.title]), ["pl", "#pl", "Declinación · Polaco", "Declinario · Polaco"], "se abre el idioma, con la dirección y el título");
   eq(await p.locator("#subtabs .chip").allInnerTexts(), ["Pronombres personales", "ten y mój (determinantes)", "Sustantivos", "Adjetivos", "kto, co y siebie"], "los temas de polaco");
@@ -293,9 +306,9 @@ test("Inicio · ocho idiomas, cada uno con sus temas, y la dirección #xx abre u
   noErrors(p); noErrors(q);
 });
 
-test("Idioma · la lista despliega los 8 y se cambia ahí mismo; la ayuda se abre y se cierra", async () => {
+test("Idioma · la lista despliega los 10 y se cambia ahí mismo; la ayuda se abre y se cierra", async () => {
   const p = await open("fr");
-  await p.click("#langChip"); eq(await p.locator(".langopt").count(), 8, "ocho idiomas en la lista");
+  await p.click("#langChip"); eq(await p.locator(".langopt").evaluateAll((b) => b.map((x) => x.dataset.lang)), ["fr", "it", "pt", "no", "ca", "pl", "en", "de", "aw", "el"], "diez idiomas en la lista, en este orden");
   await p.click('.langopt[data-lang="de"]');
   eq(await p.evaluate(() => [state.lang, location.hash, document.getElementById("welcome").hidden]), ["de", "#de", true], "se cambia sin pasar por el inicio");
   await p.click("#langChip"); await p.keyboard.press("Escape"); ok(await p.locator("#langMenu").isHidden(), "Escape cierra la lista");
@@ -332,7 +345,7 @@ test("Teoría · cada tema dibuja sus tablas con las filas y columnas de los dat
     }
     return out;
   });
-  ok(r.temas === 39 && r.tablas > 50 && r.bad.length === 0, r.temas + " temas y " + r.tablas + " tablas" + (r.bad.length ? " · " + r.bad.slice(0, 4).join(" | ") : ""));
+  ok(r.temas === 41 && r.tablas > 50 && r.bad.length === 0, r.temas + " temas y " + r.tablas + " tablas" + (r.bad.length ? " · " + r.bad.slice(0, 4).join(" | ") : ""));
   const q = await open("de"); await q.evaluate(() => { state.topic.de = "nom"; renderTheory(); });
   const body = (pg) => pg.evaluate(() => document.getElementById("panelTheory").textContent.replace(/\s+/g, " "));
   ok(/dem Tisch\(e\)/.test(await body(q)) && /des Mann\(e\)s/.test(await body(q)), "las letras opcionales se ven entre paréntesis");
@@ -439,7 +452,7 @@ test("Reconoce la función · acepta cualquiera de los casos posibles de una for
   noErrors(p);
 });
 
-test("Barrido · todos los temas de los 8 idiomas en los tres modos", async () => {
+test("Barrido · todos los temas de los 9 idiomas con tablas en los tres modos", async () => {
   const p = await open();
   const r = await p.evaluate(() => {
     const out = { combos: 0, fallos: [], sinHueco: [] };
@@ -465,11 +478,11 @@ test("Barrido · todos los temas de los 8 idiomas en los tres modos", async () =
     }
     return out;
   });
-  ok(r.combos === 39 * 3 && r.fallos.length === 0, r.combos + " combinaciones · " + r.fallos.length + " fallos" + (r.fallos.length ? ": " + r.fallos.slice(0, 4).join(" | ") : ""));
-  ok(r.sinHueco.length === 0, "los 39 temas tienen frases de hueco: ninguno se queda con el botón desactivado");
+  ok(r.combos === 41 * 3 && r.fallos.length === 0, r.combos + " combinaciones · " + r.fallos.length + " fallos" + (r.fallos.length ? ": " + r.fallos.slice(0, 4).join(" | ") : ""));
+  eq([...new Set(r.sinHueco)], SIN_HUECO, "los 41 temas tienen frases de hueco salvo los declarados a propósito (" + SIN_HUECO.join(", ") + "): ninguno más se queda sin ellas");
   await p.evaluate(() => { chooseLang("fr"); state.topic.fr = "poss"; setTab("practice"); });
   ok(!(await p.locator('.mode[data-mode="gap"]').isDisabled()), "y el botón «Rellena el hueco» está activo en los posesivos franceses");
-  eq(await p.evaluate(() => LANG_ORDER.every((c) => LANGS[c].topics.every((t) => t.kind !== "none" && gapChoices(t, c).length > 0))), true, "ningún tema es de tipo «none»");
+  eq(await p.evaluate(() => LANG_ORDER.flatMap((c) => LANGS[c].topics.filter((t) => t.kind === "none" || gapChoices(t, c).length === 0).map((t) => c + "/" + t.id))), SIN_HUECO, "solo los temas declarados son de tipo «none» o se quedan sin casillas con frase");
   noErrors(p);
 });
 
@@ -495,11 +508,11 @@ test("Cambio de web · desplegable con el logo de cada app (solo al abrir los ar
   eq(await p.locator("#appChip svg.applogo").count(), 1, "el botón lleva el logo de esta web");
   await p.click("#appChip");
   ok(await p.locator("#appMenu").isVisible() && (await p.locator("#appChip").getAttribute("aria-expanded")) === "true", "al pulsarlo se despliega");
-  eq(await p.locator(".appopt .appnm").allInnerTexts(), ["Vocabulando", "Conjugario", "Declinario"], "tres opciones, en este orden");
-  eq(await p.locator(".appopt > svg.applogo").count(), 3, "cada opción empieza por su logo");
-  eq(await p.evaluate(() => new Set([...document.querySelectorAll(".appopt > svg.applogo path")].map((x) => x.getAttribute("d"))).size), 3, "y los tres logos son distintos");
+  eq(await p.locator(".appopt .appnm").allInnerTexts(), ["Vocabulando", "Conjugario", "Declinario", "Mundario"], "cuatro opciones, en este orden");
+  eq(await p.locator(".appopt > svg.applogo").count(), 4, "cada opción empieza por su logo");
+  eq(await p.evaluate(() => new Set([...document.querySelectorAll(".appopt > svg.applogo path")].map((x) => x.getAttribute("d"))).size), 4, "y los cuatro logos son distintos");
   eq(await p.evaluate(() => [...document.querySelectorAll(".appopt")].map((o) => o.tagName + ":" + (o.getAttribute("aria-current") || o.getAttribute("href")))),
-    ["A:../Vocabulando/Vocabulando.html#fr", "A:../Conjugario/index.html#fr", "SPAN:page"], "los otros dos son enlaces con el idioma abierto; esta web va marcada y no es un enlace");
+    ["A:../Vocabulando/Vocabulando.html#fr", "A:../Conjugario/index.html#fr", "SPAN:page", "A:../Mundario/index.html#fr"], "los otros tres son enlaces con el idioma abierto; esta web va marcada y no es un enlace");
   const geo = await p.evaluate(() => { const m = document.getElementById("appMenu").getBoundingClientRect(), c = document.getElementById("appChip").getBoundingClientRect(); return { debajo: m.top >= c.bottom - 1, dentro: m.left >= 0 && m.right <= innerWidth }; });
   eq(geo, { debajo: true, dentro: true }, "la lista queda pegada al botón y dentro de la pantalla");
   await p.click("#appChip"); ok(await p.locator("#appMenu").isHidden(), "pulsar el botón otra vez la cierra");
@@ -508,15 +521,17 @@ test("Cambio de web · desplegable con el logo de cada app (solo al abrir los ar
   await p.click("#appChip"); await p.mouse.click(5, 5); ok(await p.locator("#appMenu").isHidden(), "pulsar fuera la cierra");
   await p.click("#appChip"); eq(await p.evaluate(() => document.activeElement.dataset.app), "vocabulando", "al abrir, el foco está en la primera web distinta de esta");
   await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); eq(await p.evaluate(() => document.activeElement.dataset.app), "declinario", "con el teclado, las flechas recorren la lista y dan la vuelta");
-  await p.keyboard.press("End"); eq(await p.evaluate(() => document.activeElement.dataset.app), "declinario", "Fin va a la última");
+  await p.keyboard.press("End"); eq(await p.evaluate(() => document.activeElement.dataset.app), "mundario", "Fin va a la última");
+  await p.keyboard.press("ArrowDown"); eq(await p.evaluate(() => document.activeElement.dataset.app), "vocabulando", "desde la última, flecha abajo da la vuelta a la primera");
+  await p.keyboard.press("ArrowUp"); eq(await p.evaluate(() => document.activeElement.dataset.app), "mundario", "y flecha arriba desde la primera, a la última");
   await p.keyboard.press("Home"); eq(await p.evaluate(() => document.activeElement.dataset.app), "vocabulando", "Inicio va a la primera");
   await p.keyboard.press("Escape");
   // el idioma que abres viaja en el enlace
   await p.evaluate(() => chooseLang("de")); await p.click("#appChip");
-  eq(await p.evaluate(() => [...document.querySelectorAll(".appopt[href]")].map((a) => a.getAttribute("href").split("#")[1])), ["de", "de"], "al cambiar de idioma, los enlaces llevan el idioma nuevo");
+  eq(await p.evaluate(() => [...document.querySelectorAll(".appopt[href]")].map((a) => a.getAttribute("href").split("#")[1])), ["de", "de", "de"], "al cambiar de idioma, los enlaces llevan el idioma nuevo");
   // pantalla de inicio: sin idioma, sin «#»
   await p.keyboard.press("Escape"); await p.click("#brandBtn"); await p.click("#appChip");
-  eq(await p.evaluate(() => [...document.querySelectorAll(".appopt[href]")].map((a) => a.getAttribute("href").includes("#"))), [false, false], "sin idioma elegido, los enlaces no llevan «#»");
+  eq(await p.evaluate(() => [...document.querySelectorAll(".appopt[href]")].map((a) => a.getAttribute("href").includes("#"))), [false, false, false], "sin idioma elegido, los enlaces no llevan «#»");
   await p.keyboard.press("Escape");
   // convive con el desplegable de idiomas: abrir uno cierra el otro
   await p.evaluate(() => chooseLang("fr")); await p.click("#appChip"); await p.click("#langChip");
@@ -527,7 +542,7 @@ test("Cambio de web · desplegable con el logo de cada app (solo al abrir los ar
   await p.click("#appChip"); await p.evaluate(() => document.querySelector(".appopt[href]").addEventListener("click", (e) => e.preventDefault()));
   await p.click(".appopt[href]"); ok(await p.evaluate(() => localStorage.getItem("idiomas:theme") === "dark" && document.documentElement.getAttribute("data-theme") === "dark"), "al pulsar un enlace, la otra web se abre con el tema oscuro de esta");
   // la ayuda lo explica solo cuando el botón existe
-  await p.click("#infoBtn"); ok(/Vocabulando \([^)]*\) o a Conjugario/.test(await txt(p.locator("#infoOverlay"))), "la ayuda explica el botón del logo");
+  await p.click("#infoBtn"); ok(/Vocabulando \([^)]*\), a Conjugario \([^)]*\) o a Mundario/.test(await txt(p.locator("#infoOverlay"))), "la ayuda explica el botón del logo");
   await p.keyboard.press("Escape");
   noErrors(p); noErrors(h);
 });
@@ -630,7 +645,7 @@ test("Progreso · el test final tiene 10 preguntas (7 huecos y 3 de reconocer), 
     state.testSession = null;
     return out;
   });
-  ok(r.temas === 39 && r.bad.length === 0, r.temas + " temas · el test más corto tiene " + r.min + " preguntas" + (r.bad.length ? " · " + r.bad.slice(0, 4).join(" | ") : ""));
+  ok(r.temas === 41 && r.bad.length === 0, r.temas + " temas · el test más corto tiene " + r.min + " preguntas" + (r.bad.length ? " · " + r.bad.slice(0, 4).join(" | ") : ""));
   noErrors(p);
 });
 
@@ -659,9 +674,9 @@ test("Progreso · superar el test deja el tema en dorado, guardado, y sobrevive 
   await p.click("#testClose");
   ok(await p.locator("#subtabs .chip.gold").count() === 1 && /Artículo determinado/.test(await txt(p.locator("#subtabs .chip.gold"))), "el botón del tema se vuelve dorado");
   ok(/^Dominado: test final superado \(mejor nota 100/.test(await p.locator("#subtabs .chip.gold").getAttribute("title")), "con su nota al pasar el ratón");
-  await p.click("#brandBtn"); ok(/^★ 1 de 9 temas$/.test(await txt(p.locator('.choice[data-lang="de"] .cstar'))) && /^★ 0 de 5 temas$/.test(await txt(p.locator('.choice[data-lang="pl"] .cstar'))), "la pantalla de inicio cuenta los dorados de cada idioma");
+  await p.click("#brandBtn"); ok(/^★ 1\/9$/.test(await txt(p.locator('.choice[data-lang="de"] .cbadge'))) && /^★ 0\/5$/.test(await txt(p.locator('.choice[data-lang="pl"] .cbadge'))), "la pantalla de inicio cuenta los dorados de cada idioma");
   await p.reload(); await p.waitForFunction(() => window.__booted === true);
-  ok(/^★ 1 de 9 temas$/.test(await txt(p.locator('.choice[data-lang="de"] .cstar'))), "tras recargar, el contador sigue");
+  ok(/^★ 1\/9$/.test(await txt(p.locator('.choice[data-lang="de"] .cbadge'))), "tras recargar, el contador sigue");
   await p.click('.choice[data-lang="de"]'); await p.click("#tabPractice");
   eq(await p.locator("#subtabs .chip.gold").count(), 1, "y el tema sigue dorado");
   await topic(p, "artdef", "table");
@@ -729,7 +744,7 @@ test("Progreso · otra pestaña abierta se entera al momento y el borrado se hac
   await b.waitForFunction(() => document.querySelectorAll("#subtabs .chip.gold").length === 1, null, { timeout: 4000 });
   ok(true, "la otra pestaña muestra el dorado sin recargar");
   await b.click("#infoBtn");
-  ok(/Guardado en este navegador: 1 de 9 temas/.test(await txt(b.locator("#infoProg"))) || /1 de 39 temas/.test(await txt(b.locator("#infoProg"))), "la ayuda cuenta los temas dorados: «" + (await txt(b.locator("#infoProg"))) + "»");
+  ok(/Guardado en este navegador: 1 de 41 temas/.test(await txt(b.locator("#infoProg"))), "la ayuda cuenta los temas dorados: «" + (await txt(b.locator("#infoProg"))) + "»");
   await b.click("#progDel"); ok(await b.locator("#progDelYes").isVisible() && await b.locator("#subtabs .chip.gold").count() === 1, "borrar pide confirmación y todavía no borra");
   await b.click("#progDelNo"); ok(await b.locator("#progDel").isVisible() && (await stored(b)) !== null, "«Cancelar» lo deja todo como estaba");
   await b.click("#infoClose");
