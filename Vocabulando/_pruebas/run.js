@@ -1969,9 +1969,9 @@ test("Portada · no pide lengua: las cuatro webs se abren sin idioma y «Ver len
   eq(await p.getByRole("button", { name: "Ver lenguas" }).count(), 1, "hay un único botón «Ver lenguas»");
   const pos = await p.evaluate(() => {
     const b = document.querySelector(".suite-add").getBoundingClientRect(), cards = Array.from(document.querySelectorAll(".app")).map((a) => a.getBoundingClientRect().bottom), f = document.querySelector("footer").getBoundingClientRect();
-    return { debajoDeTodas: b.top > Math.max(...cards), arribaDelPie: b.bottom <= f.top, centrado: Math.abs((b.left + b.right) / 2 - innerWidth / 2) < 2 };
+    return { debajoDeTodas: b.top > Math.max(...cards), debajoDelPie: b.top >= f.bottom, centrado: Math.abs((b.left + b.right) / 2 - innerWidth / 2) < 2 };
   });
-  eq(pos, { debajoDeTodas: true, arribaDelPie: true, centrado: true }, "el botón queda centrado, debajo de las cuatro aplicaciones y encima del pie");
+  eq(pos, { debajoDeTodas: true, debajoDelPie: true, centrado: true }, "el botón queda centrado, debajo de las cuatro aplicaciones y del pie, o sea, abajo del todo");
   // entrar en una web: no llega ninguna lengua elegida y es ella la que la pregunta
   await p.locator('.app[href^="Conjugario"]').click();
   await p.waitForSelector("#choices .choice");
