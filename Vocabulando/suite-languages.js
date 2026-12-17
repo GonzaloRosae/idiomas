@@ -288,7 +288,7 @@ window.SuiteLanguages = (() => {
       finally { submit.disabled=false; }
     };
 
-    // ---- «Modificar lenguas»: las que se ven (con «Eliminar…») y las quitadas (con «Recuperar») ----
+    // ---- «Modificar lenguas»: las que se ven (con «Eliminar») y las quitadas (con «Recuperar») ----
     const manage = document.createElement('dialog');
     manage.className='suite-dialog suite-manage'; manage.setAttribute('aria-labelledby','suite-manage-heading');
     document.body.append(manage);
@@ -302,7 +302,7 @@ window.SuiteLanguages = (() => {
       const off = Object.keys(BUILT_IN).concat(Array.from(stored.keys())).filter(c => hidden.has(c) && info(c));
       manage.innerHTML = '<h2 id="suite-manage-heading">' + esc(opts.title || 'Modificar lenguas') + '</h2>' +
         '<p class="suite-sub">Los cambios valen para toda la suite (Vocabulando, Conjugario, Declinario, Mundario y la portada) en este navegador.</p>' +
-        (visible.length ? '<ul class="suite-list">' + visible.map(c => row(c, 'remove', 'Eliminar…')).join('') + '</ul>' : '<p>No queda ninguna lengua en la suite.</p>') +
+        (visible.length ? '<ul class="suite-list">' + visible.map(c => row(c, 'remove', 'Eliminar')).join('') + '</ul>' : '<p>No queda ninguna lengua en la suite.</p>') +
         '<button type="button" class="suite-more" data-add>+ Añadir lengua</button>' +
         (off.length ? '<h3>Lenguas quitadas</h3><p class="suite-sub">No se ven en la suite. Si no borraste su mazo, al recuperarlas vuelve tal cual.</p>' +
           '<ul class="suite-list">' + off.map(c => row(c, 'restore', 'Recuperar')).join('') + '</ul>' : '') +
